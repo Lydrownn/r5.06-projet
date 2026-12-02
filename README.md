@@ -63,6 +63,22 @@ On choisit une formation ou un filtre (filière, région, statut). L'outil affic
 - Les DROM et la Corse comptent peu de formations (47 à 231) : leurs ratios sont fragiles et doivent être interprétés avec prudence ou regroupés.
 - Une seule session (2023) : on ne peut pas mesurer l'évolution des écarts dans le temps. Les sessions 2018 à 2022, disponibles sur data.gouv.fr, permettraient d'étudier l'effet des quotas.
 
+## Oral
+
+**Format :** 15 minutes à 3 (environ 5 min chacun), tout le monde parle. Démonstration en direct avec des entrées test obligatoire. Le support peut être interactif ou ludique.
+
+| Temps | Qui | Contenu | Interaction |
+|---|---|---|---|
+| 0–5 min | Personne 1 | Accroche, problématique, jeu de données, entonnoir candidats → classés → propositions, ratio R | **Quiz** : la salle devine le R d'un bac pro en BUT (réponse : 0,31) |
+| 5–10 min | Personne 2 | Méthode (χ², régression multiple, ANOVA / Kruskal-Wallis), résultats par filière, carte régionale | **« Devine la formation »** : R = 0,32 pour les bacs généraux → BTS Prothésiste dentaire |
+| 10–15 min | Personne 3 | Démo en direct, limites, conclusion | **Simulateur** : quelqu'un choisit une formation ou une région, on prédit R puis on révèle |
+
+### Reste à faire
+1. **Modèle** : régression linéaire multiple (R expliqué par filière, sélectivité, statut, tension, quota, région) et ANOVA / Kruskal-Wallis. Ajouter la prédiction du modèle dans l'appli.
+2. **Appli de démo** : un premier prototype existe (`app.py`, voir ci-dessous).
+3. **Rapport** : introduction, analyse des données, méthodologie, résultats, analyse critique.
+4. **Slides** et script de chaque intervenant, avec une répétition chronométrée.
+
 ## Exécution
 
 Prérequis : Python 3.11 ou plus.
@@ -74,8 +90,24 @@ pip install -r requirements.txt
 jupyter notebook analyse.ipynb
 ```
 
+### Application de démonstration
+
+```bash
+streamlit run app.py
+```
+
+Trois onglets :
+- **Quiz** : 6 questions, on devine le ratio R d'un profil dans une filière, puis l'appli révèle la vraie valeur et compte les points.
+- **Explorer** : on filtre par filière, spécialité, région et statut. L'appli affiche R par profil, un test du χ² (profil contre les autres candidats, avec le V de Cramér) et l'entonnoir de sélection.
+- **Carte** : R par région pour un profil et une filière.
+
+Le design reprend l'**IBM Carbon Design System** ([carbondesignsystem.com](https://carbondesignsystem.com/)) : les couleurs du thème « White », la police IBM Plex Sans, et les palettes catégorielle et divergente « Red–Cyan » pour les graphiques. Aucun logo ni marque IBM n'est utilisé.
+
 ### Contenu du dépôt
 - `fr-esr-parcoursup_2023.csv` : jeu de données Parcoursup 2023 (data.gouv.fr).
 - `data/regions.geojson` : contours simplifiés des régions de France métropolitaine ([france-geojson](https://github.com/gregoiredavid/france-geojson)), utilisés pour les cartes.
 - `analyse.ipynb` : analyse exploratoire (entonnoir de sélection, ratio `R` par filière, tests du χ², bacheliers généraux en BTS/BUT, analyse par région, cartes).
+- `parcoursup.py` : chargement des données et calcul des indicateurs (R, entonnoir, test du χ²), partagés avec l'appli.
+- `app.py` : application Streamlit de démonstration.
+- `.streamlit/config.toml` : thème de l'appli (tokens Carbon).
 - `requirements.txt` : dépendances Python.

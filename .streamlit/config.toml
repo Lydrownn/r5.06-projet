@@ -1,0 +1,22 @@
+# Thème repris du IBM Carbon Design System (thème « White »)
+# https://carbondesignsystem.com/elements/color/tokens/
+# Police : IBM Plex Sans (licence OFL) — https://carbondesignsystem.com/elements/typography/overview/
+[theme]
+base = "light"
+primaryColor = "#0f62fe"              # interactive / button-primary (Blue 60)
+backgroundColor = "#ffffff"           # background
+secondaryBackgroundColor = "#f4f4f4"  # layer-01 (Gray 10)
+textColor = "#161616"                 # text-primary (Gray 100)
+borderColor = "#c6c6c6"               # border-subtle-01 (Gray 30)
+linkColor = "#0f62fe"                 # link-primary
+baseRadius = "none"                   # Carbon : angles droits
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;600&display=swap, sans-serif"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&display=swap, monospace"
+headingFontWeights = [300, 400, 600, 600, 600, 600]
+showWidgetBorder = true
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+headless = true
