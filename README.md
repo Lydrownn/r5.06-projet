@@ -59,22 +59,43 @@ Score de course : position finale ramenée entre 0 (dernier) et 1 (vainqueur). L
 - En qualification (2003-2024), Verstappen bat son coéquipier dans 78 % des cas, Russell dans 75 %, Alonso dans 73 %.
 - Les saisons les plus dominées par une écurie : Red Bull 2023 (95 % des victoires), McLaren 1988 (94 %), Mercedes 2016 (90 %).
 
-## Méthodologie envisagée
+## Modèle (`modele.ipynb`, `f1.py`)
 
-- **Analyse exploratoire :** domination des écuries par saison, écarts entre coéquipiers, carrières de pilotes passés par plusieurs écuries, part des abandons mécaniques au fil du temps.
-- **Régression linéaire à effets fixes (modèle principal) :** `performance = effet pilote + effet voiture (écurie × saison) + erreur`. Les transferts entre écuries rendent les deux effets identifiables.
-- **Décomposition de la variance (ANOVA) :** part de la variance des résultats expliquée par la voiture, par le pilote, et résidu (chance, incidents de course). Calcul global, puis par époque.
-- **Comparaison entre coéquipiers :** tests appariés (test de Student ou de Wilcoxon) sur les écarts en qualification et en course.
-- **Validation :** confronter le classement « pilote seul » au palmarès (titres, victoires), et comparer les ordres de grandeur à la littérature : Bell et al. (2016) ont mené une analyse comparable et conclu que l'écurie pèse beaucoup plus que le pilote. Les chiffres de cet article restent à vérifier.
+**Régression linéaire à effets fixes**, estimée par moindres carrés :
 
-### Démonstration prévue
-**« Et si… ? »** : on choisit un pilote et une voiture, par exemple Verstappen dans la Williams de 2024 ou Alonso dans la Red Bull de 2023. Le modèle combine l'effet du pilote et l'effet de la voiture pour prédire la position moyenne, puis la compare aux résultats réels des deux.
+`score = effet pilote + effet voiture (écurie × saison) + erreur`
 
-### Limites connues
-- Les effets sont **relatifs** : un pilote n'est comparé qu'aux pilotes avec qui il a couru, directement ou par une chaîne de coéquipiers. Les comparaisons entre époques éloignées restent fragiles.
-- Les pilotes qui ne changent jamais d'écurie, ou peu, ont des effets mal séparés de ceux de leur voiture.
-- Une écurie peut favoriser un de ses deux pilotes (stratégie, matériel) : la voiture n'est alors pas tout à fait « la même ».
-- La position finale dépend aussi de la chance (accidents, voiture de sécurité, météo), qui reste dans le résidu.
+- Les deux effets sont séparables grâce aux **changements d'écurie** et aux **coéquipiers**. On estime le modèle sur la plus grande partie connexe du réseau pilotes–voitures. Seuils : au moins 20 courses par pilote et 5 résultats par voiture, soit 190 pilotes, 700 voitures et 15 196 résultats sur 1950-2024.
+- **Décomposition de la variance :** Var(score) = Var(pilote) + Var(voiture) + 2 Cov + Var(résidu). La **part relative de la voiture**, Var(voiture) / (Var(voiture) + Var(pilote)), répond à la question une fois le hasard retiré.
+- **Hypothèses :** effets additifs, niveau du pilote constant sur sa carrière, même voiture pour les deux coéquipiers, erreurs indépendantes.
+
+### Résultats
+
+| Époque | Voiture | Pilote | 2 Cov | Hasard | **Part relative de la voiture** |
+|---|---|---|---|---|---|
+| 1950-1969 | 23 % | 17 % | −10 % | 71 % | **58 %** |
+| 1970-1989 | 20 % | 8 % | −4 % | 76 % | **72 %** |
+| 1990-2013 | 26 % | 10 % | 1 % | 63 % | **73 %** |
+| 2014-2024 (hybride) | 39 % | 8 % | 5 % | 47 % | **83 %** |
+| Toutes époques | 32 % | 9 % | −1 % | 60 % | **79 %** |
+
+- **La voiture compte environ 4 fois plus que le pilote** (79 % contre 21 %), et sa part augmente avec le temps.
+- **Le pilote compte quand même.** Le test F emboîté rejette le modèle « voiture seule » (F(189, 14 307) = 3,2, p ≈ 10⁻⁴⁴). Les meilleurs pilotes gagnent 2 à 4 places par rapport à un pilote moyen dans la même voiture.
+- **Classement « pilote seul »**, toutes époques, au moins 50 courses : Verstappen (+3,8 places), Fittipaldi, Stewart, Norris, Leclerc, de Angelis, Alonso… Les champions du monde ont en moyenne +1,5 place, contre +0,1 pour les autres (ρ de Spearman avec le nombre de titres : 0,43).
+- **Validation hors échantillon** sur 20 % de courses mises de côté : erreur moyenne de 3,46 places, contre 4,65 sans modèle et 3,51 avec la voiture seule. R² de 30 % sur ces courses, contre 40 % en estimation : léger sur-ajustement.
+- **Robustesse :** la part relative de la voiture reste entre 77 et 79 % avec d'autres seuils ou depuis 1990 seulement, et monte à 87 % sans les accidents. Le bootstrap (200 tirages, ère hybride) montre que Verstappen se détache nettement, mais que les pilotes suivants sont statistiquement indiscernables.
+
+### Démonstration (`app.py`)
+**« Et si… ? »** : Verstappen dans la Williams de 2024 finirait en moyenne vers la **12e place** (les pilotes Williams réels : 13,6e et 17,1e). Alonso dans la Red Bull de 2023 serait 4e environ, contre 2e pour Verstappen.
+
+### Limites
+- **Biais de faible mobilité :** quand peu de pilotes changent d'écurie, les effets sont mal séparés et la covariance est sous-estimée. C'est probablement le cas avant 1970, avec seulement 25 pilotes dans le modèle de l'époque.
+- Les effets sont **relatifs** : un pilote n'est comparé qu'à ceux à qui il est relié par une chaîne de coéquipiers. Les comparaisons entre époques éloignées restent fragiles.
+- **Effet pilote constant :** le modèle ignore la progression et le déclin des pilotes au fil de leur carrière.
+- Les consignes d'équipe et les différences de matériel entre coéquipiers sont attribuées au pilote.
+- Le score est borné entre 0 et 1, alors que le modèle est linéaire : les extrêmes sont mal prédits.
+- Les effets des pilotes à peu de courses sont bruités : la corrélation entre deux moitiés de carrière n'est que de 0,3.
+- **Pistes d'amélioration :** un effet pilote par période, une régression pénalisée ou à effets aléatoires, un modèle sur les temps de qualification, les saisons 2025-2026 (base F1DB).
 
 ## Oral
 
@@ -88,8 +109,8 @@ Score de course : position finale ramenée entre 0 (dernier) et 1 (vainqueur). L
 
 ### Reste à faire
 1. ~~Analyse exploratoire~~ : fait (`analyse.ipynb`).
-2. **Modèle** : régression à effets fixes, décomposition de la variance, comparaison entre coéquipiers.
-3. **Appli de démo** « Et si… ? » : on réutilise le squelette Streamlit et le thème Carbon du prototype Parcoursup.
+2. ~~Modèle~~ : fait (`modele.ipynb`).
+3. ~~Appli de démo~~ : faite (`app.py`, trois onglets qui suivent le déroulé de l'oral).
 4. **Rapport** : introduction, analyse des données, méthodologie, résultats, analyse critique.
 5. **Slides** et script de chaque intervenant, avec une répétition chronométrée.
 
@@ -102,12 +123,17 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python telecharger_donnees.py   # seulement si data/f1/ est vide ou pour mettre à jour
-jupyter notebook analyse.ipynb
+jupyter notebook analyse.ipynb   # analyse exploratoire, puis modele.ipynb
+streamlit run app.py             # appli de démonstration
 ```
 
 ### Contenu du dépôt
 - `data/f1/` : CSV du jeu de données Kaggle (sauf `lap_times.csv`).
 - `analyse.ipynb` : analyse exploratoire (statuts d'arrivée, domination des écuries, coéquipiers, décomposition de la variance, duels en qualification, transferts, fiabilité).
+- `f1.py` : chargement des données et modèle à effets fixes (estimation, tests, décomposition, prédiction).
+- `modele.ipynb` : le modèle (estimation, test F, décomposition par époque, classement des pilotes, robustesse, bootstrap, validation hors échantillon, « Et si… ? »).
+- `app.py` : appli Streamlit de démonstration (sondage, « Qui est le meilleur ? », « Et si… ? »).
+- `carbon.py` : couleurs et style des graphiques (IBM Carbon Design System).
 - `assets/fonts/` : police IBM Plex Sans (licence OFL) utilisée par les graphiques.
 - `telecharger_donnees.py` : télécharge et extrait le jeu de données depuis Kaggle.
 - `.streamlit/config.toml` : thème des applis (tokens de l'IBM Carbon Design System).
