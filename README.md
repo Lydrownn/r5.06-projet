@@ -85,7 +85,7 @@ Score de course : position finale ramenée entre 0 (dernier) et 1 (vainqueur). L
 - **Validation hors échantillon** sur 20 % de courses mises de côté : erreur moyenne de 3,46 places, contre 4,65 sans modèle et 3,51 avec la voiture seule. R² de 30 % sur ces courses, contre 40 % en estimation : léger sur-ajustement.
 - **Robustesse :** la part relative de la voiture reste entre 77 et 79 % avec d'autres seuils ou depuis 1990 seulement, et monte à 87 % sans les accidents. Le bootstrap (200 tirages, ère hybride) montre que Verstappen se détache nettement, mais que les pilotes suivants sont statistiquement indiscernables.
 
-### Démonstration (`app.py`)
+### Démonstration (`demo/index.html`)
 **« Et si… ? »** : Verstappen dans la Williams de 2024 finirait en moyenne vers la **12e place** (les pilotes Williams réels : 13,6e et 17,1e). Alonso dans la Red Bull de 2023 serait 4e environ, contre 2e pour Verstappen.
 
 ### Limites
@@ -110,8 +110,8 @@ Score de course : position finale ramenée entre 0 (dernier) et 1 (vainqueur). L
 ### Reste à faire
 1. ~~Analyse exploratoire~~ : fait (`analyse.ipynb`).
 2. ~~Modèle~~ : fait (`modele.ipynb`).
-3. ~~Appli de démo~~ : faite (`app.py`, trois onglets qui suivent le déroulé de l'oral).
-4. **Rapport** : introduction, analyse des données, méthodologie, résultats, analyse critique.
+3. ~~Appli de démo~~ : faite (`demo/index.html`, cinq étapes animées qui suivent le déroulé de l'oral).
+4. ~~Rapport~~ : fait (document partagé, exportable en PDF ou Word).
 5. **Slides** et script de chaque intervenant, avec une répétition chronométrée.
 
 ## Exécution
@@ -124,18 +124,31 @@ source .venv/bin/activate
 pip install -r requirements.txt
 python telecharger_donnees.py   # seulement si data/f1/ est vide ou pour mettre à jour
 jupyter notebook analyse.ipynb   # analyse exploratoire, puis modele.ipynb
-streamlit run app.py             # appli de démonstration
+python construire_demo.py        # régénère demo/index.html à partir du modèle
 ```
+
+Pour la démo, ouvrir `demo/index.html` dans un navigateur : aucune installation ni connexion n'est nécessaire. On passe d'une étape à l'autre avec les flèches ← → du clavier.
+
+### Application de démonstration
+Cinq étapes animées, dans l'ordre de l'oral :
+1. **Accueil** : les chiffres du jeu de données s'affichent en compteurs.
+2. **Sondage** : la salle estime la part de la voiture avec le curseur, puis on révèle la réponse du modèle (79 %) et le détail par époque.
+3. **Le hasard recule** : la courbe des pannes mécaniques se trace, de 40 % à 6 % des départs.
+4. **Qui est le meilleur ?** : la salle choisit son pronostic, puis le classement « pilote seul » s'affiche barre par barre.
+5. **Et si… ?** : on choisit un pilote et une voiture, et le marqueur glisse vers la position prédite, face aux pilotes réels. Le bouton « Surprends-moi » tire un scénario au hasard.
+
+Le design et les animations reprennent l'IBM Carbon Design System : couleurs, police IBM Plex Sans, composants, et durées et courbes de [Carbon Motion](https://carbondesignsystem.com/elements/motion/overview/). Les animations sont désactivées si le système demande de réduire les mouvements.
 
 ### Contenu du dépôt
 - `data/f1/` : CSV du jeu de données Kaggle (sauf `lap_times.csv`).
 - `analyse.ipynb` : analyse exploratoire (statuts d'arrivée, domination des écuries, coéquipiers, décomposition de la variance, duels en qualification, transferts, fiabilité).
 - `f1.py` : chargement des données et modèle à effets fixes (estimation, tests, décomposition, prédiction).
 - `modele.ipynb` : le modèle (estimation, test F, décomposition par époque, classement des pilotes, robustesse, bootstrap, validation hors échantillon, « Et si… ? »).
-- `app.py` : appli Streamlit de démonstration (sondage, « Qui est le meilleur ? », « Et si… ? »).
+- `construire_demo.py` : estime les modèles et génère `demo/index.html` à partir du gabarit `demo/template.html`.
+- `demo/` : application de démonstration autonome (HTML, CSS et JavaScript, sans dépendance).
 - `carbon.py` : couleurs et style des graphiques (IBM Carbon Design System).
 - `assets/fonts/` : police IBM Plex Sans (licence OFL) utilisée par les graphiques.
 - `telecharger_donnees.py` : télécharge et extrait le jeu de données depuis Kaggle.
-- `.streamlit/config.toml` : thème des applis (tokens de l'IBM Carbon Design System).
+- `.streamlit/config.toml` : thème du prototype Streamlit de l'ancien sujet (archive).
 - `archive/parcoursup/` : **ancien sujet abandonné** (Parcoursup 2023 : notebook, prototype d'appli, README d'origine), gardé pour mémoire.
 - `requirements.txt` : dépendances Python.

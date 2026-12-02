@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 : le pilote ou la voiture ?</title>
+<!--
+  Application de démonstration du mini-projet R5.06.
+  Gabarit : construire_demo.py y insère les résultats du modèle (f1.py) à la place du marqueur de données.
+  Design repris de l'IBM Carbon Design System (https://carbondesignsystem.com/) :
+  - couleurs : tokens du thème White et palettes de visualisation de données ;
+  - typographie : IBM Plex Sans (licence OFL, fichiers dans assets/fonts/) ;
+  - animations : durées et courbes de Carbon Motion (https://carbondesignsystem.com/elements/motion/overview/).
+-->
+<style>
+@font-face { font-family: "IBM Plex Sans"; font-weight: 300; src: url("../assets/fonts/IBMPlexSans-Light.ttf") format("truetype"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../assets/fonts/IBMPlexSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../assets/fonts/IBMPlexSans-SemiBold.ttf") format("truetype"); }
+
+:root {
+  /* Carbon, thème White */
+  --background: #ffffff; --layer-01: #f4f4f4; --layer-accent-01: #e0e0e0;
+  --border-subtle: #c6c6c6; --border-strong: #8d8d8d; --border-inverse: #161616;
+  --text-primary: #161616; --text-secondary: #525252; --text-placeholder: #a8a8a8; --text-on-color: #ffffff;
+  --interactive: #0f62fe; --button-primary-hover: #0050e6; --button-primary-active: #002d9c;
+  --button-secondary: #393939; --button-secondary-hover: #474747;
+  --background-hover: #e8e8e8; --focus: #0f62fe;
+  --support-success: #24a148; --notification-success: #defbe6;
+  --support-info: #0043ce; --notification-info: #edf5ff;
+  --shell: #161616; --shell-text: #c6c6c6; --shell-hover: #2c2c2c;
+  /* Palette catégorielle Carbon (sous-ensemble validé pour le daltonisme) */
+  --voiture: #6929c4; --pilote: #009d9a; --magenta: #9f1853; --cyan: #1192e8;
+  /* Carbon Motion */
+  --fast-01: 70ms; --fast-02: 110ms; --moderate-01: 150ms; --moderate-02: 240ms; --slow-01: 400ms; --slow-02: 700ms;
+  --standard-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --standard-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
+  --entrance-productive: cubic-bezier(0, 0, 0.38, 0.9);
+  --entrance-expressive: cubic-bezier(0, 0, 0.3, 1);
+  --exit-productive: cubic-bezier(0.2, 0, 1, 0.9);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--background); color: var(--text-primary);
+  font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 20px; }
+button, select, input { font-family: inherit; }
+
+/* --- En-tête (UI Shell Carbon) --- */
+.shell { position: sticky; top: 0; z-index: 10; height: 48px; background: var(--shell); display: flex; align-items: stretch; }
+.shell__name { color: #f4f4f4; padding: 0 32px 0 16px; display: flex; align-items: center; font-size: 14px; white-space: nowrap; }
+.shell__name b { font-weight: 600; margin-right: 6px; }
+.shell__nav { display: flex; }
+.shell__item { position: relative; background: none; border: 0; color: var(--shell-text); padding: 0 16px; cursor: pointer;
+  font-size: 14px; transition: background var(--fast-02) var(--standard-productive), color var(--fast-02) var(--standard-productive); }
+.shell__item:hover { background: var(--shell-hover); color: #f4f4f4; }
+.shell__item::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--interactive);
+  transform: scaleX(0); transition: transform var(--moderate-02) var(--standard-productive); }
+.shell__item[aria-current="true"] { color: #f4f4f4; }
+.shell__item[aria-current="true"]::after { transform: scaleX(1); }
+.shell__item:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.shell__hint { margin-left: auto; color: #8d8d8d; font-size: 12px; padding: 0 16px; display: flex; align-items: center; }
+.progress { position: sticky; top: 48px; z-index: 9; height: 2px; background: var(--layer-accent-01); }
+.progress__bar { height: 100%; background: var(--interactive); width: 0; transition: width var(--slow-01) var(--standard-expressive); }
+
+/* --- Sections --- */
+main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: calc(100vh - 50px - 56px); }
+.step { display: none; }
+.step.is-active { display: block; animation: step-in var(--moderate-02) var(--entrance-expressive); }
+@keyframes step-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* Entrées échelonnées (Carbon : contenu statique, puis dynamique, puis visualisations) */
+.anim { opacity: 0; transform: translateY(12px); transition: opacity var(--moderate-02) var(--entrance-expressive),
+  transform var(--moderate-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.anim.is-in { opacity: 1; transform: none; }
+
+/* --- Typographie Carbon --- */
+.eyebrow { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); margin: 0 0 8px; }
+.display { font-size: 54px; line-height: 64px; font-weight: 300; margin: 0 0 16px; letter-spacing: 0; }
+.heading-05 { font-size: 32px; line-height: 40px; font-weight: 400; margin: 0 0 8px; }
+.heading-03 { font-size: 20px; line-height: 28px; font-weight: 400; margin: 0 0 8px; }
+.lead { font-size: 20px; line-height: 28px; font-weight: 300; color: var(--text-secondary); max-width: 52rem; margin: 0 0 32px; }
+.body-02 { font-size: 16px; line-height: 24px; }
+.helper { font-size: 12px; line-height: 16px; color: var(--text-secondary); letter-spacing: .32px; }
+.hero { font-size: 96px; line-height: 100px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* --- Composants --- */
+.btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 48px;
+  padding: 0 16px; border: 0; cursor: pointer; font-size: 14px; text-align: left;
+  transition: background var(--fast-02) var(--standard-productive), transform var(--fast-01) var(--standard-productive); }
+.btn:active { transform: scale(.98); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px #fff; }
+.btn--primary { background: var(--interactive); color: var(--text-on-color); }
+.btn--primary:hover { background: var(--button-primary-hover); }
+.btn--primary:active { background: var(--button-primary-active); }
+.btn--secondary { background: var(--button-secondary); color: var(--text-on-color); }
+.btn--secondary:hover { background: var(--button-secondary-hover); }
+.btn--ghost { background: transparent; color: var(--interactive); }
+.btn--ghost:hover { background: var(--background-hover); }
+.btn[disabled] { background: #c6c6c6; color: #8d8d8d; cursor: not-allowed; }
+.btn .arrow { transition: transform var(--moderate-01) var(--standard-productive); }
+.btn:hover .arrow { transform: translateX(4px); }
+.actions { display: flex; gap: 1px; flex-wrap: wrap; margin-top: 24px; }
+
+.switcher { display: inline-flex; margin-bottom: 24px; }
+.switcher button { height: 40px; padding: 0 16px; border: 1px solid var(--border-inverse); background: transparent; color: var(--text-secondary);
+  cursor: pointer; font-size: 14px; margin-left: -1px;
+  transition: background var(--fast-02) var(--standard-productive), color var(--fast-02) var(--standard-productive); }
+.switcher button:first-child { margin-left: 0; }
+.switcher button:hover { background: var(--background-hover); color: var(--text-primary); }
+.switcher button[aria-pressed="true"] { background: var(--border-inverse); color: var(--text-on-color); }
+
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field label { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); }
+.select { appearance: none; height: 40px; padding: 0 40px 0 16px; background: var(--layer-01)
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 11 3 6l.7-.7L8 9.6l4.3-4.3.7.7z' fill='%23161616'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 0; border-bottom: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; cursor: pointer; width: 100%;
+  transition: background-color var(--fast-02) var(--standard-productive); }
+.select:hover { background-color: var(--background-hover); }
+.select:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 16px; align-items: end; }
+
+.tile { background: var(--layer-01); padding: 16px; position: relative; overflow: hidden; }
+.tile--accent { border-left: 3px solid var(--accent, var(--interactive)); }
+.tile .label { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); }
+.tile .value { font-size: 42px; line-height: 50px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+.stats .tile { min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }
+
+/* Curseur (Slider Carbon) */
+.slider { display: flex; align-items: center; gap: 24px; margin: 24px 0 8px; max-width: 760px; }
+.slider input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 24px; background: transparent; cursor: pointer; }
+.slider input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--border-inverse) var(--fill, 50%), var(--border-subtle) var(--fill, 50%)); }
+.slider input[type=range]::-moz-range-track { height: 2px; background: var(--border-subtle); }
+.slider input[type=range]::-moz-range-progress { height: 2px; background: var(--border-inverse); }
+.slider input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--border-inverse);
+  margin-top: -6px; transition: transform var(--fast-02) var(--standard-productive); }
+.slider input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--border-inverse);
+  transition: transform var(--fast-02) var(--standard-productive); }
+.slider input[type=range]:hover::-webkit-slider-thumb, .slider input[type=range]:active::-webkit-slider-thumb { transform: scale(1.43); }
+.slider input[type=range]:hover::-moz-range-thumb { transform: scale(1.43); }
+.slider input[type=range]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.slider__value { font-size: 54px; line-height: 64px; font-weight: 300; min-width: 150px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Notification inline (Carbon, faible contraste) */
+.notif { display: flex; gap: 12px; padding: 14px 16px; border-left: 3px solid; margin: 16px 0; max-width: 760px; }
+.notif--success { background: var(--notification-success); border-color: var(--support-success); }
+.notif--info { background: var(--notification-info); border-color: var(--support-info); }
+.notif svg { flex: none; margin-top: 2px; }
+
+/* Puces sélectionnables (pronostic) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; max-width: 900px; }
+.chip { height: 32px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--background);
+  cursor: pointer; font-size: 14px; color: var(--text-primary);
+  transition: background var(--fast-02) var(--standard-productive), border-color var(--fast-02) var(--standard-productive), transform var(--fast-01) var(--standard-productive); }
+.chip:hover { background: var(--background-hover); }
+.chip:active { transform: scale(.96); }
+.chip[aria-pressed="true"] { background: var(--border-inverse); border-color: var(--border-inverse); color: var(--text-on-color); }
+.chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* Barres horizontales */
+.bars { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; column-gap: 16px; row-gap: 6px; align-items: center; margin-top: 16px; }
+.bars__label { text-align: right; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bars__label small { color: var(--text-secondary); font-size: 12px; }
+.bars__track { position: relative; height: 28px; display: flex; align-items: center; }
+.bars__fill { height: 100%; width: 0; transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.bars__value { margin-left: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0;
+  transition: opacity var(--moderate-02) var(--entrance-productive); transition-delay: calc(var(--delay, 0ms) + 300ms); }
+.bars.is-in .bars__value { opacity: 1; }
+.bars__row--guess .bars__label { font-weight: 600; }
+.bars__row--guess .bars__fill { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+
+.stack { display: flex; height: 36px; width: 100%; }
+.stack > div { height: 100%; width: 0; display: flex; align-items: center; justify-content: center; color: var(--text-on-color);
+  font-size: 12px; white-space: nowrap; overflow: hidden; transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.stack > div + div { border-left: 2px solid var(--background); }
+.guess-line { position: absolute; top: -8px; bottom: -8px; width: 0; border-left: 2px dashed var(--text-primary); left: 0;
+  transition: left var(--slow-02) var(--standard-expressive); pointer-events: none; }
+.guess-tag { position: absolute; top: -28px; transform: translateX(-50%); font-size: 12px; white-space: nowrap; background: var(--text-primary);
+  color: var(--text-on-color); padding: 2px 6px; }
+
+.legend { display: flex; gap: 24px; font-size: 12px; color: var(--text-secondary); margin: 8px 0 0; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+
+.split { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; align-items: start; margin-top: 32px; }
+.reveal { display: none; }
+.reveal.is-open { display: block; }
+
+/* Piste « Et si » */
+.track { position: relative; height: 150px; margin: 56px 8px 8px; }
+.track__line { position: absolute; left: 0; right: 0; top: 75px; height: 2px; background: var(--border-subtle); }
+.track__tick { position: absolute; top: 84px; transform: translateX(-50%); font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.track__tick::before { content: ""; position: absolute; left: 50%; top: -12px; width: 1px; height: 6px; background: var(--border-strong); }
+.marker { position: absolute; top: 75px; transform: translate(-50%, -50%); transition: left var(--slow-02) var(--standard-expressive), opacity var(--moderate-02) var(--standard-productive); }
+.marker__dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--background); margin: 0 auto; }
+.marker--model .marker__dot { width: 24px; height: 24px; background: var(--voiture); border: 3px solid var(--background); box-shadow: 0 0 0 1px var(--voiture); }
+.marker--model .marker__dot.pulse { animation: pulse var(--slow-02) var(--standard-expressive); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 0 rgba(105, 41, 196, .45); } 100% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 18px rgba(105, 41, 196, 0); } }
+.marker__label { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
+.marker__label--up { bottom: 26px; } .marker__label--down { top: 22px; }
+.marker--model .marker__label { color: var(--text-primary); font-weight: 600; bottom: 62px; }
+.marker--model .marker__label::after { content: ""; position: absolute; left: 50%; top: 18px; width: 1px; height: 26px; background: var(--voiture); }
+.track__end { position: absolute; top: 112px; font-size: 12px; color: var(--text-secondary); }
+
+.equation { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 16px; align-items: stretch; margin-top: 24px; }
+.equation .op { display: flex; align-items: center; font-size: 32px; font-weight: 300; color: var(--text-secondary); }
+
+/* Graphique en ligne */
+.chart svg { width: 100%; height: auto; overflow: visible; }
+.chart .line { fill: none; stroke-width: 2.5; }
+.chart .pt { transition: r var(--fast-02) var(--standard-productive); }
+.chart .pt:hover { r: 7; }
+.axis text { fill: var(--text-secondary); font-size: 12px; }
+.axis line { stroke: var(--layer-accent-01); }
+
+.tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--text-primary); color: var(--text-on-color); padding: 6px 10px;
+  font-size: 12px; line-height: 16px; opacity: 0; transform: translateY(4px);
+  transition: opacity var(--fast-02) var(--standard-productive), transform var(--fast-02) var(--standard-productive); max-width: 280px; }
+.tooltip.is-on { opacity: 1; transform: none; }
+
+footer { border-top: 1px solid var(--layer-accent-01); padding: 16px 32px; color: var(--text-secondary); font-size: 12px; text-align: center; }
+footer a { color: var(--interactive); }
+
+@media (max-width: 900px) {
+  .stats { grid-template-columns: repeat(2, 1fr); } .split, .grid-3, .equation { grid-template-columns: 1fr; }
+  .display { font-size: 42px; line-height: 50px; } .shell__hint { display: none; } .shell__name { padding-right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+</style>
+</head>
+<body>
+<header class="shell">
+  <div class="shell__name"><b>R5.06</b> Formule 1</div>
+  <nav class="shell__nav" id="nav" aria-label="Étapes"></nav>
+  <div class="shell__hint">Naviguer avec ← →</div>
+</header>
+<div class="progress"><div class="progress__bar" id="progress"></div></div>
+
+<main>
+  <!-- 1. Accueil -->
+  <section class="step" data-titre="Accueil">
+    <p class="eyebrow anim">Mini-projet R5.06 · Formule 1, 1950-2024 · Kaggle</p>
+    <h1 class="display anim" style="--delay:60ms">Le pilote ou la voiture ?</h1>
+    <p class="lead anim" style="--delay:120ms">Un champion gagne-t-il dans n'importe quelle voiture ? Une régression linéaire à effets fixes sépare,
+      dans chaque résultat, ce qui revient au pilote et ce qui revient à sa voiture.</p>
+    <div class="stats" id="stats"></div>
+    <div class="actions anim" style="--delay:480ms">
+      <button class="btn btn--primary" data-aller="1">Commencer <span class="arrow">→</span></button>
+    </div>
+  </section>
+
+  <!-- 2. Sondage -->
+  <section class="step" data-titre="Sondage">
+    <p class="eyebrow anim">Sondage</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Selon vous, quelle part du résultat d'un pilote revient à sa voiture ?</h2>
+    <p class="helper anim" style="--delay:80ms">Le hasard de la course est retiré : on ne compare que ce qui vient de la voiture et ce qui vient du pilote.</p>
+    <div class="slider anim" style="--delay:120ms">
+      <input type="range" id="sondage" min="0" max="100" step="1" value="50" aria-label="Part de la voiture en %">
+      <div class="slider__value"><span id="sondage-val">50</span> %</div>
+    </div>
+    <div class="actions anim" style="--delay:160ms">
+      <button class="btn btn--primary" id="sondage-go">Révéler la réponse du modèle <span class="arrow">→</span></button>
+      <button class="btn btn--ghost" id="sondage-reset" hidden>Recommencer</button>
+    </div>
+    <div class="reveal" id="sondage-reveal">
+      <div class="split">
+        <div>
+          <p class="eyebrow">Réponse du modèle, 1950-2024</p>
+          <div class="hero"><span id="sondage-hero">0</span> %</div>
+          <p class="body-02" id="sondage-texte"></p>
+        </div>
+        <div>
+          <p class="eyebrow">Part relative de la voiture, par époque</p>
+          <div id="sondage-bars"></div>
+          <div class="legend"><span style="--c:var(--voiture)">Voiture</span><span style="--c:var(--pilote)">Pilote</span><span style="--c:transparent;border-left:2px dashed #161616;padding-left:6px">Votre estimation</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Le hasard recule -->
+  <section class="step" data-titre="Le hasard recule">
+    <p class="eyebrow anim">Pourquoi la voiture pèse-t-elle plus aujourd'hui ?</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Les pannes ont presque disparu : les écarts entre voitures se voient mieux</h2>
+    <p class="helper anim" style="--delay:80ms">Issue des départs, par décennie. Une panne ne dit rien du pilote : on l'exclut de la mesure de performance.</p>
+    <div class="split" style="grid-template-columns: 1fr 2.4fr">
+      <div>
+        <div class="tile tile--accent anim" style="--accent:var(--pilote);--delay:120ms">
+          <div class="label">Abandons mécaniques, années 1950</div><div class="value"><span id="meca-debut">0</span> %</div></div>
+        <div class="tile tile--accent anim" style="--accent:var(--pilote);--delay:180ms;margin-top:16px">
+          <div class="label">Abandons mécaniques, années 2020</div><div class="value"><span id="meca-fin">0</span> %</div></div>
+        <p class="body-02 anim" style="--delay:240ms">Moins de hasard, c'est plus de place pour la voiture <em>et</em> le pilote. Pour comparer les époques,
+          le modèle raisonne donc en <strong>part relative</strong> voiture / pilote.</p>
+      </div>
+      <div class="chart anim" style="--delay:300ms" id="chart-fiab"></div>
+    </div>
+  </section>
+
+  <!-- 4. Qui est le meilleur ? -->
+  <section class="step" data-titre="Qui est le meilleur ?">
+    <p class="eyebrow anim">Classement « pilote seul »</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Une fois la voiture retirée, qui est le meilleur pilote ?</h2>
+    <div class="switcher anim" style="--delay:80ms" id="classement-periode"></div>
+    <p class="helper anim" style="--delay:120ms">Votre pronostic pour la 1re place :</p>
+    <div class="chips anim" style="--delay:160ms" id="chips"></div>
+    <div class="actions anim" style="--delay:200ms">
+      <button class="btn btn--primary" id="classement-go">Révéler le classement <span class="arrow">→</span></button>
+    </div>
+    <div class="reveal" id="classement-reveal">
+      <div id="classement-notif"></div>
+      <div id="classement-bars"></div>
+      <div class="legend"><span style="--c:var(--voiture)">Champion du monde</span><span style="--c:var(--pilote)">Jamais champion</span></div>
+      <p class="helper" style="margin-top:16px">Places gagnées par rapport à un pilote moyen dans la même voiture, sur une grille de 20 (au moins 50 courses).
+        Deux pilotes voisins ne sont pas significativement différents (bootstrap, modele.ipynb).</p>
+    </div>
+  </section>
+
+  <!-- 5. Et si… ? -->
+  <section class="step" data-titre="Et si… ?">
+    <p class="eyebrow anim">Simulateur</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Et si… ? N'importe quel pilote dans n'importe quelle voiture</h2>
+    <div class="switcher anim" style="--delay:80ms" id="etsi-periode"></div>
+    <div class="grid-3 anim" style="--delay:120ms">
+      <div class="field"><label for="etsi-pilote">Pilote</label><select class="select" id="etsi-pilote"></select></div>
+      <div class="field"><label for="etsi-saison">Saison de la voiture</label><select class="select" id="etsi-saison"></select></div>
+      <div class="field"><label for="etsi-ecurie">Écurie</label><select class="select" id="etsi-ecurie"></select></div>
+      <button class="btn btn--secondary" id="etsi-hasard">Surprends-moi <span class="arrow">↻</span></button>
+    </div>
+    <div class="split anim" style="--delay:200ms;grid-template-columns:1fr 2fr">
+      <div>
+        <p class="eyebrow" id="etsi-titre"></p>
+        <div class="hero">P<span id="etsi-hero">20</span></div>
+        <p class="body-02" id="etsi-texte"></p>
+      </div>
+      <div class="equation">
+        <div class="tile tile--accent" style="--accent:var(--voiture)"><div class="label">La voiture, avec un pilote moyen</div>
+          <div class="value">P<span id="etsi-voiture">20</span></div></div>
+        <div class="op">+</div>
+        <div class="tile tile--accent" style="--accent:var(--pilote)"><div class="label">Ce qu'apporte le pilote</div>
+          <div class="value"><span id="etsi-pilote-eff">0</span></div></div>
+        <div class="op">=</div>
+        <div class="tile tile--accent" style="--accent:var(--text-primary)"><div class="label">Position moyenne attendue</div>
+          <div class="value">P<span id="etsi-total">20</span></div></div>
+      </div>
+    </div>
+    <div class="track anim" style="--delay:280ms" id="track"></div>
+    <p class="helper" style="margin-left:8px">Point violet : prédiction du modèle. Points gris : pilotes qui ont vraiment conduit cette voiture (position moyenne réelle).</p>
+  </section>
+</main>
+
+<footer>Données : <a href="https://www.kaggle.com/datasets/rohanrao/formula-1-world-championship-1950-2020">Kaggle, Formula 1 World Championship (CC0)</a>
+  · Modèle : régression linéaire à effets fixes (f1.py) · Design : <a href="https://carbondesignsystem.com/">IBM Carbon Design System</a></footer>
+<div class="tooltip" id="tooltip" role="tooltip"></div>
+
+<script>
+"use strict";
+const DATA = {"stats":{"saisons":75,"grands_prix":1125,"resultats":26759,"pilotes":861},"fiabilite":[{"decennie":1950,"mecanique":39.5,"arrive":51.5,"accident":6.9},{"decennie":1960,"mecanique":40.2,"arrive":50.1,"accident":6.8},{"decennie":1970,"mecanique":32.6,"arrive":51.8,"accident":12.5},{"decennie":1980,"mecanique":39.8,"arrive":44.1,"accident":13.0},{"decennie":1990,"mecanique":30.8,"arrive":50.3,"accident":17.5},{"decennie":2000,"mecanique":19.2,"arrive":68.2,"accident":11.5},{"decennie":2010,"mecanique":10.6,"arrive":80.6,"accident":7.3},{"decennie":2020,"mecanique":6.4,"arrive":85.7,"accident":6.7}],"decomposition":[{"epoque":"1950-1969","voiture":0.225,"pilote":0.1659,"covariance":-0.1048,"hasard":0.7139,"relative":0.5756,"pilotes":25},{"epoque":"1970-1989","voiture":0.2014,"pilote":0.0774,"covariance":-0.0401,"hasard":0.7613,"relative":0.7225,"pilotes":62},{"epoque":"1990-2013","voiture":0.2631,"pilote":0.0956,"covariance":0.0149,"hasard":0.6264,"relative":0.7334,"pilotes":90},{"epoque":"2014-2024 (hybride)","voiture":0.3948,"pilote":0.079,"covariance":0.0539,"hasard":0.4724,"relative":0.8333,"pilotes":38},{"epoque":"Toutes époques","voiture":0.3243,"pilote":0.0876,"covariance":-0.0136,"hasard":0.6017,"relative":0.7873,"pilotes":190}],"periodes":{"hybride":{"nom":"Ère hybride (2014-2024)","classement":[{"pilote":"Max Verstappen","places":3.22,"titres":4,"periode":"2015-2024","courses":190},{"pilote":"Lando Norris","places":2.69,"titres":0,"periode":"2019-2024","courses":122},{"pilote":"Charles Leclerc","places":2.17,"titres":0,"periode":"2018-2024","courses":137},{"pilote":"Carlos Sainz","places":1.91,"titres":0,"periode":"2015-2024","courses":184},{"pilote":"Pierre Gasly","places":1.87,"titres":0,"periode":"2017-2024","courses":138},{"pilote":"Fernando Alonso","places":1.61,"titres":2,"periode":"2014-2024","courses":151},{"pilote":"Lewis Hamilton","places":1.55,"titres":7,"periode":"2014-2024","courses":218},{"pilote":"Daniel Ricciardo","places":1.39,"titres":0,"periode":"2014-2024","courses":181},{"pilote":"Alexander Albon","places":1.28,"titres":0,"periode":"2019-2024","courses":96},{"pilote":"George Russell","places":1.08,"titres":0,"periode":"2019-2024","courses":116},{"pilote":"Nico Rosberg","places":0.74,"titres":1,"periode":"2014-2016","courses":56},{"pilote":"Daniil Kvyat","places":0.51,"titres":0,"periode":"2014-2020","courses":95},{"pilote":"Marcus Ericsson","places":0.46,"titres":0,"periode":"2014-2018","courses":83},{"pilote":"Esteban Ocon","places":0.45,"titres":0,"periode":"2016-2024","courses":141},{"pilote":"Sergio Pérez","places":0.29,"titres":0,"periode":"2014-2024","courses":212},{"pilote":"Sebastian Vettel","places":0.23,"titres":4,"periode":"2014-2022","courses":166},{"pilote":"Yuki Tsunoda","places":0.15,"titres":0,"periode":"2021-2024","courses":79},{"pilote":"Nico Hülkenberg","places":0.08,"titres":0,"periode":"2014-2024","courses":152},{"pilote":"Valtteri Bottas","places":0.07,"titres":0,"periode":"2014-2024","courses":209},{"pilote":"Guanyu Zhou","places":-0.61,"titres":0,"periode":"2022-2024","courses":61}],"pilotes":{"Alexander Albon":0.0676,"Antonio Giovinazzi":-0.1153,"Carlos Sainz":0.1005,"Charles Leclerc":0.1144,"Daniel Ricciardo":0.0732,"Daniil Kvyat":0.0271,"Esteban Gutiérrez":-0.2185,"Esteban Ocon":0.0239,"Felipe Massa":-0.0674,"Felipe Nasr":0.0729,"Fernando Alonso":0.0846,"George Russell":0.057,"Guanyu Zhou":-0.0321,"Jenson Button":0.0283,"Jolyon Palmer":-0.1232,"Kevin Magnussen":-0.0821,"Kimi Räikkönen":-0.0577,"Lance Stroll":-0.0907,"Lando Norris":0.1416,"Lewis Hamilton":0.0817,"Logan Sargeant":-0.1093,"Marcus Ericsson":0.0244,"Max Verstappen":0.1697,"Mick Schumacher":-0.0915,"Nicholas Latifi":-0.0339,"Nico Hülkenberg":0.0044,"Nico Rosberg":0.0392,"Oscar Piastri":0.0645,"Pascal Wehrlein":0.0235,"Pastor Maldonado":-0.1863,"Pierre Gasly":0.0986,"Robert Kubica":-0.0335,"Romain Grosjean":-0.1043,"Sebastian Vettel":0.0119,"Sergio Pérez":0.0151,"Stoffel Vandoorne":0.0099,"Valtteri Bottas":0.0038,"Yuki Tsunoda":0.0081},"voitures":{"Alfa Romeo 2019":0.4765,"Alfa Romeo 2020":0.4191,"Alfa Romeo 2021":0.455,"Alfa Romeo 2022":0.4221,"Alfa Romeo 2023":0.3443,"AlphaTauri 2020":0.4591,"AlphaTauri 2021":0.4716,"AlphaTauri 2022":0.3256,"AlphaTauri 2023":0.3592,"Alpine F1 Team 2021":0.5049,"Alpine F1 Team 2022":0.558,"Alpine F1 Team 2023":0.432,"Alpine F1 Team 2024":0.3259,"Aston Martin 2021":0.4873,"Aston Martin 2022":0.4875,"Aston Martin 2023":0.6463,"Aston Martin 2024":0.4558,"Caterham 2014":0.1778,"Ferrari 2014":0.6553,"Ferrari 2015":0.8077,"Ferrari 2016":0.7779,"Ferrari 2017":0.8385,"Ferrari 2018":0.8835,"Ferrari 2019":0.7051,"Ferrari 2020":0.4561,"Ferrari 2021":0.5867,"Ferrari 2022":0.6594,"Ferrari 2023":0.6264,"Ferrari 2024":0.7049,"Force India 2014":0.5706,"Force India 2015":0.5219,"Force India 2016":0.5935,"Force India 2017":0.6146,"Force India 2018":0.4899,"Haas F1 Team 2016":0.5924,"Haas F1 Team 2017":0.5304,"Haas F1 Team 2018":0.5503,"Haas F1 Team 2019":0.4311,"Haas F1 Team 2020":0.3494,"Haas F1 Team 2021":0.2619,"Haas F1 Team 2022":0.4125,"Haas F1 Team 2023":0.3136,"Haas F1 Team 2024":0.4426,"Lotus F1 2014":0.5206,"Lotus F1 2015":0.5874,"Manor Marussia 2016":0.2096,"McLaren 2014":0.672,"McLaren 2015":0.3231,"McLaren 2016":0.4644,"McLaren 2017":0.3632,"McLaren 2018":0.3983,"McLaren 2019":0.4485,"McLaren 2020":0.5079,"McLaren 2021":0.5479,"McLaren 2022":0.41,"McLaren 2023":0.4716,"McLaren 2024":0.6999,"Mercedes 2014":0.8897,"Mercedes 2015":0.8659,"Mercedes 2016":0.8389,"Mercedes 2017":0.8604,"Mercedes 2018":0.8564,"Mercedes 2019":0.8599,"Mercedes 2020":0.836,"Mercedes 2021":0.7409,"Mercedes 2022":0.7073,"Mercedes 2023":0.6612,"Mercedes 2024":0.6622,"RB F1 Team 2024":0.3483,"Racing Point 2019":0.4981,"Racing Point 2020":0.6819,"Red Bull 2014":0.7882,"Red Bull 2015":0.5873,"Red Bull 2016":0.7015,"Red Bull 2017":0.6223,"Red Bull 2018":0.6883,"Red Bull 2019":0.6248,"Red Bull 2020":0.6116,"Red Bull 2021":0.6623,"Red Bull 2022":0.8008,"Red Bull 2023":0.7717,"Red Bull 2024":0.636,"Renault 2016":0.4492,"Renault 2017":0.5027,"Renault 2018":0.4602,"Renault 2019":0.4423,"Renault 2020":0.6076,"Sauber 2014":0.4883,"Sauber 2015":0.3724,"Sauber 2016":0.2585,"Sauber 2017":0.2528,"Sauber 2018":0.3543,"Sauber 2024":0.2482,"Toro Rosso 2014":0.4466,"Toro Rosso 2015":0.3696,"Toro Rosso 2016":0.416,"Toro Rosso 2017":0.3493,"Toro Rosso 2018":0.3196,"Toro Rosso 2019":0.4083,"Williams 2014":0.7109,"Williams 2015":0.7192,"Williams 2016":0.6397,"Williams 2017":0.5615,"Williams 2018":0.4065,"Williams 2019":0.1776,"Williams 2020":0.2234,"Williams 2021":0.2955,"Williams 2022":0.2572,"Williams 2023":0.3491,"Williams 2024":0.2645},"titulaires":{"Alfa Romeo 2019":[["Antonio Giovinazzi",13.9],["Kimi Räikkönen",11.2]],"Alfa Romeo 2020":[["Antonio Giovinazzi",14.3],["Kimi Räikkönen",13.0]],"Alfa Romeo 2021":[["Antonio Giovinazzi",12.9],["Kimi Räikkönen",12.9],["Robert Kubica",14.5]],"Alfa Romeo 2022":[["Guanyu Zhou",13.6],["Valtteri Bottas",10.8]],"Alfa Romeo 2023":[["Guanyu Zhou",13.7],["Valtteri Bottas",13.7]],"AlphaTauri 2020":[["Daniil Kvyat",11.0],["Pierre Gasly",9.1]],"AlphaTauri 2021":[["Pierre Gasly",7.9],["Yuki Tsunoda",12.2]],"AlphaTauri 2022":[["Pierre Gasly",11.8],["Yuki Tsunoda",13.8]],"AlphaTauri 2023":[["Daniel Ricciardo",12.8],["Yuki Tsunoda",12.7]],"Alpine F1 Team 2021":[["Esteban Ocon",9.7],["Fernando Alonso",9.0]],"Alpine F1 Team 2022":[["Esteban Ocon",8.2],["Fernando Alonso",8.6]],"Alpine F1 Team 2023":[["Esteban Ocon",10.4],["Pierre Gasly",10.7]],"Alpine F1 Team 2024":[["Esteban Ocon",13.7],["Pierre Gasly",11.5]],"Aston Martin 2021":[["Lance Stroll",12.0],["Sebastian Vettel",11.1]],"Aston Martin 2022":[["Lance Stroll",11.6],["Nico Hülkenberg",14.8],["Sebastian Vettel",11.0]],"Aston Martin 2023":[["Fernando Alonso",5.6],["Lance Stroll",9.9]],"Aston Martin 2024":[["Fernando Alonso",9.9],["Lance Stroll",12.9]],"Caterham 2014":[["Marcus Ericsson",16.2]],"Ferrari 2014":[["Fernando Alonso",5.2],["Kimi Räikkönen",9.3]],"Ferrari 2015":[["Kimi Räikkönen",6.6],["Sebastian Vettel",3.7]],"Ferrari 2016":[["Kimi Räikkönen",5.9],["Sebastian Vettel",5.4]],"Ferrari 2017":[["Kimi Räikkönen",5.7],["Sebastian Vettel",3.4]],"Ferrari 2018":[["Kimi Räikkönen",3.2],["Sebastian Vettel",3.9]],"Ferrari 2019":[["Charles Leclerc",5.6],["Sebastian Vettel",5.1]],"Ferrari 2020":[["Charles Leclerc",9.3],["Sebastian Vettel",11.0]],"Ferrari 2021":[["Carlos Sainz",6.5],["Charles Leclerc",7.1]],"Ferrari 2022":[["Carlos Sainz",6.8],["Charles Leclerc",4.1]],"Ferrari 2023":[["Carlos Sainz",6.4],["Charles Leclerc",5.7]],"Ferrari 2024":[["Carlos Sainz",5.2],["Charles Leclerc",3.9]],"Force India 2014":[["Nico Hülkenberg",7.8],["Sergio Pérez",10.1]],"Force India 2015":[["Nico Hülkenberg",11.1],["Sergio Pérez",8.7]],"Force India 2016":[["Nico Hülkenberg",9.6],["Sergio Pérez",7.5]],"Force India 2017":[["Esteban Ocon",8.4],["Sergio Pérez",7.4]],"Force India 2018":[["Esteban Ocon",10.9],["Sergio Pérez",9.8]],"Haas F1 Team 2016":[["Esteban Gutiérrez",12.9],["Romain Grosjean",10.7]],"Haas F1 Team 2017":[["Kevin Magnussen",12.0],["Romain Grosjean",11.4]],"Haas F1 Team 2018":[["Kevin Magnussen",10.6],["Romain Grosjean",12.0]],"Haas F1 Team 2019":[["Kevin Magnussen",13.4],["Romain Grosjean",13.8]],"Haas F1 Team 2020":[["Kevin Magnussen",15.0],["Romain Grosjean",15.3]],"Haas F1 Team 2021":[["Mick Schumacher",16.8]],"Haas F1 Team 2022":[["Kevin Magnussen",13.7],["Mick Schumacher",13.9]],"Haas F1 Team 2023":[["Kevin Magnussen",15.4],["Nico Hülkenberg",14.1]],"Haas F1 Team 2024":[["Kevin Magnussen",13.4],["Nico Hülkenberg",11.3]],"Lotus F1 2014":[["Pastor Maldonado",12.9],["Romain Grosjean",12.8]],"Lotus F1 2015":[["Pastor Maldonado",13.1],["Romain Grosjean",10.1]],"Manor Marussia 2016":[["Esteban Ocon",15.6],["Pascal Wehrlein",15.5]],"McLaren 2014":[["Jenson Button",6.6],["Kevin Magnussen",8.9]],"McLaren 2015":[["Fernando Alonso",12.8],["Jenson Button",12.8]],"McLaren 2016":[["Fernando Alonso",9.5],["Jenson Button",10.8],["Stoffel Vandoorne",9.1]],"McLaren 2017":[["Fernando Alonso",11.2],["Jenson Button",18.0],["Stoffel Vandoorne",12.8]],"McLaren 2018":[["Fernando Alonso",10.5],["Stoffel Vandoorne",12.5]],"McLaren 2019":[["Carlos Sainz",8.5],["Lando Norris",9.9]],"McLaren 2020":[["Carlos Sainz",8.3],["Lando Norris",7.8]],"McLaren 2021":[["Daniel Ricciardo",8.1],["Lando Norris",7.0]],"McLaren 2022":[["Daniel Ricciardo",12.0],["Lando Norris",8.3]],"McLaren 2023":[["Lando Norris",8.0],["Oscar Piastri",10.2]],"McLaren 2024":[["Lando Norris",4.3],["Oscar Piastri",5.2]],"Mercedes 2014":[["Lewis Hamilton",1.4],["Nico Rosberg",2.5]],"Mercedes 2015":[["Lewis Hamilton",1.7],["Nico Rosberg",3.1]],"Mercedes 2016":[["Lewis Hamilton",2.9],["Nico Rosberg",3.0]],"Mercedes 2017":[["Lewis Hamilton",2.7],["Valtteri Bottas",2.9]],"Mercedes 2018":[["Lewis Hamilton",2.0],["Valtteri Bottas",3.9]],"Mercedes 2019":[["Lewis Hamilton",2.4],["Valtteri Bottas",3.3]],"Mercedes 2020":[["George Russell",9.0],["Lewis Hamilton",1.9],["Valtteri Bottas",4.4]],"Mercedes 2021":[["Lewis Hamilton",3.4],["Valtteri Bottas",6.9]],"Mercedes 2022":[["George Russell",5.0],["Lewis Hamilton",5.5]],"Mercedes 2023":[["George Russell",6.7],["Lewis Hamilton",5.6]],"Mercedes 2024":[["George Russell",5.6],["Lewis Hamilton",6.5]],"RB F1 Team 2024":[["Daniel Ricciardo",13.2],["Yuki Tsunoda",12.3]],"Racing Point 2019":[["Lance Stroll",12.1],["Sergio Pérez",10.4]],"Racing Point 2020":[["Lance Stroll",9.7],["Nico Hülkenberg",7.5],["Sergio Pérez",5.6]],"Red Bull 2014":[["Daniel Ricciardo",3.6],["Sebastian Vettel",4.9]],"Red Bull 2015":[["Daniel Ricciardo",8.0],["Daniil Kvyat",7.8]],"Red Bull 2016":[["Daniel Ricciardo",4.1],["Daniil Kvyat",7.6],["Max Verstappen",4.8]],"Red Bull 2017":[["Daniel Ricciardo",4.5],["Max Verstappen",7.1]],"Red Bull 2018":[["Daniel Ricciardo",4.9],["Max Verstappen",4.2]],"Red Bull 2019":[["Alexander Albon",6.2],["Max Verstappen",4.4],["Pierre Gasly",7.7]],"Red Bull 2020":[["Alexander Albon",7.4],["Max Verstappen",4.8]],"Red Bull 2021":[["Max Verstappen",4.1],["Sergio Pérez",7.2]],"Red Bull 2022":[["Max Verstappen",2.0],["Sergio Pérez",4.1]],"Red Bull 2023":[["Max Verstappen",1.3],["Sergio Pérez",5.9]],"Red Bull 2024":[["Max Verstappen",3.0],["Sergio Pérez",9.4]],"Renault 2016":[["Jolyon Palmer",14.0],["Kevin Magnussen",12.8]],"Renault 2017":[["Carlos Sainz",9.0],["Jolyon Palmer",12.5],["Nico Hülkenberg",10.5]],"Renault 2018":[["Carlos Sainz",9.8],["Nico Hülkenberg",10.6]],"Renault 2019":[["Daniel Ricciardo",11.1],["Nico Hülkenberg",10.6]],"Renault 2020":[["Daniel Ricciardo",6.8],["Esteban Ocon",8.4]],"Sauber 2014":[["Esteban Gutiérrez",14.9]],"Sauber 2015":[["Felipe Nasr",10.9],["Marcus Ericsson",13.0]],"Sauber 2016":[["Felipe Nasr",14.3],["Marcus Ericsson",14.1]],"Sauber 2017":[["Antonio Giovinazzi",15.5],["Marcus Ericsson",14.9],["Pascal Wehrlein",14.8]],"Sauber 2018":[["Charles Leclerc",11.3],["Marcus Ericsson",12.6]],"Sauber 2024":[["Guanyu Zhou",15.3],["Valtteri Bottas",15.7]],"Toro Rosso 2014":[["Daniil Kvyat",11.0]],"Toro Rosso 2015":[["Carlos Sainz",10.4],["Max Verstappen",10.2]],"Toro Rosso 2016":[["Carlos Sainz",9.9],["Daniil Kvyat",12.3],["Max Verstappen",7.3]],"Toro Rosso 2017":[["Carlos Sainz",11.1],["Daniil Kvyat",12.3],["Pierre Gasly",13.6]],"Toro Rosso 2018":[["Pierre Gasly",12.1]],"Toro Rosso 2019":[["Alexander Albon",11.7],["Daniil Kvyat",11.5],["Pierre Gasly",9.8]],"Williams 2014":[["Felipe Massa",8.8],["Valtteri Bottas",5.3]],"Williams 2015":[["Felipe Massa",7.3],["Valtteri Bottas",6.6]],"Williams 2016":[["Felipe Massa",9.1],["Valtteri Bottas",7.8]],"Williams 2017":[["Felipe Massa",9.9],["Lance Stroll",11.8]],"Williams 2018":[["Lance Stroll",14.0]],"Williams 2019":[["George Russell",15.8],["Robert Kubica",17.0]],"Williams 2020":[["George Russell",15.6],["Nicholas Latifi",15.6]],"Williams 2021":[["George Russell",13.1],["Nicholas Latifi",15.2]],"Williams 2022":[["Alexander Albon",13.4],["Nicholas Latifi",16.1]],"Williams 2023":[["Alexander Albon",12.1],["Logan Sargeant",15.4]],"Williams 2024":[["Alexander Albon",13.6],["Logan Sargeant",17.1]]},"sigma_places":3.77,"r2":0.528},"tout":{"nom":"Toutes époques (1950-2024)","classement":[{"pilote":"Max Verstappen","places":3.83,"titres":4,"periode":"2015-2024","courses":190},{"pilote":"Emerson Fittipaldi","places":3.65,"titres":2,"periode":"1970-1980","courses":96},{"pilote":"Jackie Stewart","places":3.43,"titres":3,"periode":"1965-1973","courses":63},{"pilote":"Lando Norris","places":3.31,"titres":0,"periode":"2019-2024","courses":122},{"pilote":"Charles Leclerc","places":3.13,"titres":0,"periode":"2018-2024","courses":137},{"pilote":"Elio de Angelis","places":2.91,"titres":0,"periode":"1979-1986","courses":65},{"pilote":"Fernando Alonso","places":2.85,"titres":2,"periode":"2001-2024","courses":343},{"pilote":"Carlos Sainz","places":2.64,"titres":0,"periode":"2015-2024","courses":184},{"pilote":"Pierre Gasly","places":2.54,"titres":0,"periode":"2017-2024","courses":138},{"pilote":"Bruce McLaren","places":2.47,"titres":0,"periode":"1958-1970","courses":59},{"pilote":"Graham Hill","places":2.13,"titres":2,"periode":"1959-1975","courses":106},{"pilote":"Keke Rosberg","places":2.12,"titres":1,"periode":"1978-1986","courses":58},{"pilote":"Nico Rosberg","places":2.01,"titres":1,"periode":"2006-2016","courses":189},{"pilote":"Lewis Hamilton","places":2.01,"titres":7,"periode":"2007-2024","courses":338},{"pilote":"Michael Schumacher","places":1.95,"titres":7,"periode":"1991-2012","courses":270},{"pilote":"Alexander Albon","places":1.93,"titres":0,"periode":"2019-2024","courses":96},{"pilote":"Daniel Ricciardo","places":1.92,"titres":0,"periode":"2011-2024","courses":226},{"pilote":"George Russell","places":1.88,"titres":0,"periode":"2019-2024","courses":116},{"pilote":"Sebastian Vettel","places":1.86,"titres":4,"periode":"2007-2022","courses":273},{"pilote":"Jacques Laffite","places":1.8,"titres":0,"periode":"1976-1986","courses":96}],"pilotes":{"Adrian Sutil":-0.0597,"Aguri Suzuki":-0.1854,"Alain Prost":0.079,"Alan Jones":0.0269,"Alberto Ascari":0.2154,"Alessandro Nannini":-0.0855,"Alessandro Zanardi":-0.1849,"Alex Caffi":-0.0276,"Alexander Albon":0.1016,"Alexander Wurz":-0.0489,"Andrea de Cesaris":-0.105,"Antonio Giovinazzi":-0.008,"Ayrton Senna":-0.008,"Brett Lunger":-0.0631,"Bruce McLaren":0.13,"Bruno Giacomelli":0.022,"Bruno Senna":-0.0647,"Carlos Pace":0.0634,"Carlos Reutemann":0.0384,"Carlos Sainz":0.1387,"Charles Leclerc":0.1646,"Charles Pic":-0.0036,"Chris Amon":0.0607,"Christian Fittipaldi":0.0238,"Christian Klien":-0.0935,"Christijan Albers":-0.0069,"Clay Regazzoni":0.0232,"Cristiano da Matta":0.0093,"Damon Hill":0.003,"Dan Gurney":0.1044,"Daniel Ricciardo":0.1013,"Daniil Kvyat":0.0567,"David Coulthard":-0.0496,"Denny Hulme":0.0865,"Derek Daly":-0.0281,"Derek Warwick":0.0009,"Didier Pironi":-0.0697,"Eddie Cheever":0.0782,"Eddie Irvine":-0.0206,"Elio de Angelis":0.1531,"Emanuele Pirro":-0.1589,"Emerson Fittipaldi":0.1921,"Esteban Gutiérrez":-0.1345,"Esteban Ocon":0.0661,"Felipe Massa":0.0059,"Felipe Nasr":0.1072,"Fernando Alonso":0.1502,"François Cevert":0.0039,"George Russell":0.0991,"Gerhard Berger":-0.0354,"Giancarlo Fisichella":-0.0148,"Gianni Morbidelli":-0.1095,"Gilles Villeneuve":-0.0459,"Graham Hill":0.112,"Guanyu Zhou":-0.0018,"Hans-Joachim Stuck":-0.0176,"Harry Schell":-0.0383,"Hector Rebaque":-0.1135,"Heikki Kovalainen":-0.0205,"Heinz-Harald Frentzen":0.0516,"Henri Pescarolo":-0.0816,"Howden Ganley":-0.0859,"Innes Ireland":0.1221,"Ivan Capelli":-0.112,"Jack Brabham":0.0494,"Jackie Oliver":-0.113,"Jackie Stewart":0.1804,"Jacky Ickx":0.0926,"Jacques Laffite":0.0947,"Jacques Villeneuve":0.0221,"Jaime Alguersuari":-0.2143,"James Hunt":0.076,"Jarno Trulli":-0.0227,"Jean Alesi":0.0066,"Jean Behra":0.0282,"Jean-Pierre Beltoise":0.0609,"Jean-Pierre Jarier":0.0223,"Jean-Éric Vergne":0.0801,"Jenson Button":0.0696,"Jim Clark":0.1629,"Jo Bonnier":0.0153,"Jo Siffert":0.02,"Jochen Mass":0.0288,"Jochen Rindt":0.1528,"Jody Scheckter":0.0232,"John Surtees":0.0458,"John Watson":0.0905,"Johnny Herbert":-0.064,"Jolyon Palmer":-0.0988,"Jonathan Palmer":0.0175,"Jos Verstappen":-0.0811,"Juan Fangio":0.25,"Juan Pablo Montoya":-0.0307,"Jyrki Järvilehto":-0.0975,"Kamui Kobayashi":0.0716,"Karl Wendlinger":-0.0998,"Kazuki Nakajima":-0.0686,"Keke Rosberg":0.1115,"Kevin Magnussen":-0.0535,"Kimi Räikkönen":0.0542,"Lance Stroll":-0.0277,"Lando Norris":0.1742,"Lewis Hamilton":0.1059,"Logan Sargeant":-0.0753,"Lorenzo Bandini":-0.1298,"Louis Rosier":-0.1908,"Luca Badoer":-0.2128,"Manfred Winkelhock":-0.0247,"Marc Gené":-0.2223,"Marc Surer":-0.0143,"Marcus Ericsson":0.0587,"Mario Andretti":0.066,"Mark Blundell":-0.0587,"Mark Webber":0.0281,"Martin Brundle":0.0327,"Maurice Trintignant":-0.0014,"Maurício Gugelmin":-0.0158,"Max Verstappen":0.2013,"Michael Schumacher":0.1025,"Michele Alboreto":-0.0411,"Mick Schumacher":-0.0629,"Mika Häkkinen":-0.0052,"Mika Salo":0.0278,"Mike Hailwood":0.0208,"Mike Hawthorn":0.0979,"Narain Karthikeyan":-0.0715,"Nelson Piquet":0.0417,"Nelson Piquet Jr.":-0.1065,"Nicholas Latifi":0.0052,"Nick Heidfeld":0.0668,"Nico Hülkenberg":0.0212,"Nico Rosberg":0.106,"Nicola Larini":-0.0886,"Nigel Mansell":0.0213,"Niki Lauda":0.0757,"Nino Farina":0.1671,"Olivier Grouillard":-0.206,"Olivier Panis":-0.0181,"Oscar Piastri":0.0971,"Pascal Wehrlein":0.0658,"Pastor Maldonado":-0.0723,"Patrick Depailler":0.0061,"Patrick Tambay":-0.0456,"Paul di Resta":-0.0339,"Pedro Diniz":-0.1043,"Pedro Lamy":-0.1182,"Pedro Rodríguez":0.0414,"Pedro de la Rosa":-0.056,"Peter Revson":0.0857,"Phil Hill":0.0165,"Philippe Alliot":-0.0872,"Philippe Streiff":-0.0084,"Pierluigi Martini":-0.1203,"Pierre Gasly":0.1336,"Ralf Schumacher":-0.0469,"René Arnoux":-0.0988,"Ricardo Zonta":-0.1012,"Riccardo Patrese":0.0211,"Richie Ginther":0.0115,"Robert Kubica":0.0738,"Rolf Stommelen":-0.06,"Romain Grosjean":-0.0703,"Ronnie Peterson":0.063,"Rubens Barrichello":0.0407,"Rupert Keegan":-0.2557,"Satoru Nakajima":-0.1543,"Scott Speed":-0.0905,"Sebastian Vettel":0.0981,"Sergio Pérez":0.0465,"Shinji Nakano":-0.2133,"Stefan Johansson":-0.0162,"Stefano Modena":0.0457,"Stirling Moss":0.134,"Stoffel Vandoorne":0.0738,"Sébastien Bourdais":-0.1427,"Sébastien Buemi":-0.2068,"Takuma Sato":-0.1524,"Thierry Boutsen":0.0431,"Tiago Monteiro":-0.0072,"Timo Glock":0.0267,"Tom Pryce":0.0695,"Tony Brooks":0.031,"Ukyo Katayama":-0.1865,"Valtteri Bottas":0.0341,"Vitaly Petrov":-0.069,"Vitantonio Liuzzi":-0.0976,"Vittorio Brambilla":0.0394,"Yuki Tsunoda":0.0401,"Éric Bernard":-0.0457,"Érik Comas":0.0837},"voitures":{"AGS 1988":0.4928,"ATS 1978":0.4707,"ATS 1979":0.4886,"ATS 1980":0.5288,"ATS 1982":0.4647,"ATS 1983":0.4283,"ATS 1984":0.4792,"Alfa Romeo 1950":0.7105,"Alfa Romeo 1951":0.6277,"Alfa Romeo 1979":0.2267,"Alfa Romeo 1980":0.3682,"Alfa Romeo 1981":0.5205,"Alfa Romeo 1982":0.486,"Alfa Romeo 1983":0.785,"Alfa Romeo 1984":0.4548,"Alfa Romeo 1985":0.4104,"Alfa Romeo 2019":0.367,"Alfa Romeo 2020":0.3095,"Alfa Romeo 2021":0.3456,"Alfa Romeo 2022":0.3918,"Alfa Romeo 2023":0.314,"AlphaTauri 2020":0.4268,"AlphaTauri 2021":0.4381,"AlphaTauri 2022":0.292,"AlphaTauri 2023":0.3282,"Alpine F1 Team 2021":0.451,"Alpine F1 Team 2022":0.5051,"Alpine F1 Team 2023":0.3937,"Alpine F1 Team 2024":0.287,"Arrows 1978":0.5614,"Arrows 1979":0.523,"Arrows 1980":0.5254,"Arrows 1981":0.5035,"Arrows 1982":0.6878,"Arrows 1983":0.6205,"Arrows 1984":0.564,"Arrows 1985":0.6311,"Arrows 1986":0.6502,"Arrows 1987":0.648,"Arrows 1988":0.6668,"Arrows 1989":0.5715,"Arrows 1990":0.6361,"Arrows 1997":0.5333,"Arrows 1998":0.4384,"Arrows 1999":0.4786,"Arrows 2000":0.5021,"Arrows 2001":0.615,"Arrows 2002":0.5199,"Aston Martin 2021":0.4135,"Aston Martin 2022":0.4159,"Aston Martin 2023":0.582,"Aston Martin 2024":0.3915,"BAR 1999":0.492,"BAR 2000":0.6315,"BAR 2001":0.6194,"BAR 2002":0.5602,"BAR 2003":0.5857,"BAR 2004":0.7777,"BAR 2005":0.5899,"BMW Sauber 2006":0.5256,"BMW Sauber 2007":0.6841,"BMW Sauber 2008":0.6679,"BMW Sauber 2009":0.4453,"BRM 1958":0.7494,"BRM 1959":0.7411,"BRM 1960":0.4764,"BRM 1961":0.5438,"BRM 1962":0.6847,"BRM 1963":0.7881,"BRM 1964":0.7304,"BRM 1965":0.7514,"BRM 1966":0.6342,"BRM 1968":0.6848,"BRM 1969":0.5864,"BRM 1970":0.6786,"BRM 1971":0.7385,"BRM 1972":0.6644,"BRM 1973":0.537,"BRM 1974":0.5727,"BRP 1964":0.4244,"Benetton 1986":0.7853,"Benetton 1987":0.7132,"Benetton 1988":0.7992,"Benetton 1989":0.8009,"Benetton 1990":0.796,"Benetton 1991":0.6806,"Benetton 1992":0.7173,"Benetton 1993":0.6691,"Benetton 1994":0.6748,"Benetton 1995":0.7502,"Benetton 1996":0.7381,"Benetton 1997":0.7251,"Benetton 1998":0.6775,"Benetton 1999":0.6023,"Benetton 2000":0.5829,"Benetton 2001":0.4919,"Brabham 1963":0.6933,"Brabham 1970":0.7305,"Brabham 1971":0.3378,"Brabham 1972":0.5722,"Brabham 1973":0.7139,"Brabham 1974":0.643,"Brabham 1975":0.6971,"Brabham 1977":0.5946,"Brabham 1978":0.6336,"Brabham 1980":0.7888,"Brabham 1981":0.7237,"Brabham 1982":0.5976,"Brabham 1983":0.8214,"Brabham 1984":0.7773,"Brabham 1985":0.6897,"Brabham 1986":0.55,"Brabham 1987":0.6907,"Brabham 1989":0.5602,"Brabham 1990":0.4501,"Brabham 1991":0.5632,"Brabham-Alfa Romeo 1976":0.5398,"Brabham-Alfa Romeo 1979":0.2998,"Brabham-BRM 1964":0.5468,"Brabham-BRM 1965":0.5678,"Brabham-Climax 1964":0.6509,"Brabham-Climax 1965":0.6848,"Brabham-Ford 1969":0.7071,"Brabham-Repco 1966":0.8698,"Brabham-Repco 1967":0.8418,"Brabham-Repco 1968":0.4939,"Brawn 2009":0.7613,"Caterham 2012":0.3742,"Caterham 2013":0.2492,"Caterham 2014":0.1665,"Cooper 1958":0.617,"Cooper-Climax 1959":0.7872,"Cooper-Climax 1960":0.7905,"Cooper-Climax 1961":0.5204,"Cooper-Climax 1962":0.766,"Cooper-Climax 1963":0.6512,"Cooper-Climax 1964":0.6351,"Cooper-Climax 1965":0.5008,"Cooper-Maserati 1961":0.7066,"Cooper-Maserati 1966":0.6175,"Cooper-Maserati 1967":0.654,"Dallara 1988":0.5459,"Dallara 1989":0.6741,"Dallara 1990":0.442,"Dallara 1991":0.7259,"Dallara 1992":0.6823,"Embassy Hill 1975":0.549,"Ensign 1976":0.4091,"Ensign 1977":0.5128,"Ensign 1978":0.6374,"Euro Brun 1988":0.5071,"Ferrari 1951":0.6894,"Ferrari 1952":0.7333,"Ferrari 1953":0.7116,"Ferrari 1954":0.7714,"Ferrari 1955":0.7255,"Ferrari 1956":0.638,"Ferrari 1957":0.6265,"Ferrari 1958":0.8116,"Ferrari 1959":0.7586,"Ferrari 1960":0.7244,"Ferrari 1961":0.8658,"Ferrari 1962":0.7378,"Ferrari 1963":0.8843,"Ferrari 1964":0.918,"Ferrari 1965":0.7877,"Ferrari 1966":0.9366,"Ferrari 1967":0.7511,"Ferrari 1968":0.5903,"Ferrari 1970":0.765,"Ferrari 1971":0.6117,"Ferrari 1972":0.6719,"Ferrari 1973":0.5552,"Ferrari 1974":0.7963,"Ferrari 1975":0.7544,"Ferrari 1976":0.7678,"Ferrari 1977":0.751,"Ferrari 1978":0.7124,"Ferrari 1979":0.8764,"Ferrari 1980":0.6688,"Ferrari 1981":0.6571,"Ferrari 1982":0.7696,"Ferrari 1983":0.9141,"Ferrari 1984":0.8918,"Ferrari 1985":0.8178,"Ferrari 1986":0.7479,"Ferrari 1987":0.8791,"Ferrari 1988":0.805,"Ferrari 1989":0.6634,"Ferrari 1990":0.7902,"Ferrari 1991":0.6978,"Ferrari 1992":0.6326,"Ferrari 1993":0.682,"Ferrari 1994":0.8175,"Ferrari 1995":0.8326,"Ferrari 1996":0.7014,"Ferrari 1997":0.6416,"Ferrari 1998":0.805,"Ferrari 1999":0.822,"Ferrari 2000":0.7841,"Ferrari 2001":0.8154,"Ferrari 2002":0.8643,"Ferrari 2003":0.6895,"Ferrari 2004":0.807,"Ferrari 2005":0.5828,"Ferrari 2006":0.7708,"Ferrari 2007":0.8684,"Ferrari 2008":0.7313,"Ferrari 2009":0.6113,"Ferrari 2010":0.6865,"Ferrari 2011":0.7104,"Ferrari 2012":0.6659,"Ferrari 2013":0.6422,"Ferrari 2014":0.5652,"Ferrari 2015":0.7094,"Ferrari 2016":0.6788,"Ferrari 2017":0.7397,"Ferrari 2018":0.7858,"Ferrari 2019":0.6377,"Ferrari 2020":0.3879,"Ferrari 2021":0.5426,"Ferrari 2022":0.6152,"Ferrari 2023":0.5825,"Ferrari 2024":0.6606,"Fittipaldi 1976":0.3975,"Fittipaldi 1977":0.4421,"Fittipaldi 1978":0.457,"Fittipaldi 1979":0.4557,"Fittipaldi 1980":0.4342,"Footwork 1992":0.7558,"Footwork 1993":0.546,"Footwork 1994":0.5986,"Footwork 1995":0.6729,"Footwork 1996":0.4614,"Force India 2008":0.2342,"Force India 2009":0.3904,"Force India 2010":0.5646,"Force India 2011":0.6197,"Force India 2012":0.5764,"Force India 2013":0.5188,"Force India 2014":0.5465,"Force India 2015":0.4976,"Force India 2016":0.5692,"Force India 2017":0.5775,"Force India 2018":0.4532,"Forti 1995":0.5699,"Gordini 1952":0.5858,"Gordini 1953":0.7016,"HRT 2010":0.2965,"HRT 2011":0.2225,"HRT 2012":0.2379,"Haas F1 Team 2016":0.5327,"Haas F1 Team 2017":0.4989,"Haas F1 Team 2018":0.519,"Haas F1 Team 2019":0.4,"Haas F1 Team 2020":0.3179,"Haas F1 Team 2021":0.2333,"Haas F1 Team 2022":0.3839,"Haas F1 Team 2023":0.2908,"Haas F1 Team 2024":0.42,"Hesketh 1974":0.4797,"Hesketh 1975":0.6003,"Hesketh 1977":0.6905,"Honda 1967":0.8186,"Honda 1968":0.6685,"Honda 2006":0.6639,"Honda 2007":0.4044,"Honda 2008":0.3126,"Iso Marlboro 1973":0.6661,"Jaguar 2000":0.5523,"Jaguar 2001":0.4932,"Jaguar 2002":0.5887,"Jaguar 2003":0.5464,"Jaguar 2004":0.4495,"Jordan 1991":0.8083,"Jordan 1992":0.422,"Jordan 1993":0.4509,"Jordan 1994":0.5571,"Jordan 1995":0.6526,"Jordan 1996":0.5255,"Jordan 1997":0.611,"Jordan 1998":0.6606,"Jordan 1999":0.6246,"Jordan 2000":0.5041,"Jordan 2001":0.5574,"Jordan 2002":0.5932,"Jordan 2003":0.585,"Jordan 2004":0.3439,"Jordan 2005":0.3664,"Lambo 1991":0.4166,"Larrousse 1987":0.6324,"Larrousse 1988":0.5738,"Larrousse 1989":0.4942,"Larrousse 1990":0.7722,"Larrousse 1992":0.6409,"Larrousse 1993":0.6461,"Larrousse 1994":0.6341,"Leyton House 1990":0.7156,"Leyton House 1991":0.5209,"Ligier 1976":0.6456,"Ligier 1977":0.5982,"Ligier 1978":0.684,"Ligier 1979":0.6304,"Ligier 1980":0.7971,"Ligier 1981":0.5978,"Ligier 1982":0.6431,"Ligier 1983":0.5427,"Ligier 1984":0.6562,"Ligier 1985":0.6028,"Ligier 1986":0.7832,"Ligier 1987":0.696,"Ligier 1988":0.463,"Ligier 1989":0.7056,"Ligier 1990":0.6356,"Ligier 1991":0.4707,"Ligier 1992":0.521,"Ligier 1993":0.5858,"Ligier 1994":0.6679,"Ligier 1995":0.608,"Ligier 1996":0.5487,"Lola 1962":0.6768,"Lola 1974":0.5049,"Lola 1975":0.5003,"Lola 1986":0.419,"Lola 1991":0.4936,"Lola 1993":0.6663,"Lotus 2010":0.3474,"Lotus 2011":0.3407,"Lotus F1 2012":0.6644,"Lotus F1 2013":0.7377,"Lotus F1 2014":0.4481,"Lotus F1 2015":0.5134,"Lotus-BRM 1963":0.4063,"Lotus-BRM 1964":0.4963,"Lotus-Climax 1961":0.5924,"Lotus-Climax 1962":0.5156,"Lotus-Climax 1963":0.7872,"Lotus-Climax 1965":0.8371,"Lotus-Ford 1967":0.7866,"Lotus-Ford 1968":0.733,"Lotus-Ford 1969":0.5369,"Lotus-Ford 1971":0.6657,"MF1 2006":0.3426,"Manor Marussia 2016":0.1674,"March 1970":0.6394,"March 1972":0.555,"March 1973":0.6286,"March 1974":0.5112,"March 1975":0.5577,"March 1976":0.4733,"March 1982":0.5748,"March 1987":0.6128,"March 1988":0.7625,"March 1989":0.6573,"March 1992":0.6127,"March-Ford 1971":0.7899,"Marussia 2012":0.2675,"Maserati 1953":0.6081,"Maserati 1954":0.7102,"Maserati 1955":0.5412,"Maserati 1956":0.7888,"Maserati 1957":0.7141,"Maserati 1958":0.5051,"Matra 1968":0.5451,"Matra 1970":0.7408,"Matra 1971":0.5626,"Matra 1972":0.6534,"Matra-Ford 1968":0.6796,"Matra-Ford 1969":0.7148,"McLaren 1971":0.5821,"McLaren 1972":0.7778,"McLaren 1973":0.6421,"McLaren 1974":0.6482,"McLaren 1975":0.6241,"McLaren 1976":0.7007,"McLaren 1977":0.6306,"McLaren 1978":0.5431,"McLaren 1979":0.5429,"McLaren 1980":0.5481,"McLaren 1981":0.5691,"McLaren 1982":0.702,"McLaren 1983":0.59,"McLaren 1984":0.8189,"McLaren 1985":0.7877,"McLaren 1986":0.8058,"McLaren 1987":0.7653,"McLaren 1988":0.9157,"McLaren 1989":0.8128,"McLaren 1990":0.8461,"McLaren 1991":0.9312,"McLaren 1992":0.8436,"McLaren 1993":0.8401,"McLaren 1994":0.7076,"McLaren 1995":0.675,"McLaren 1996":0.7067,"McLaren 1997":0.7264,"McLaren 1998":0.9075,"McLaren 1999":0.8674,"McLaren 2000":0.9273,"McLaren 2001":0.8853,"McLaren 2002":0.7741,"McLaren 2003":0.758,"McLaren 2004":0.6675,"McLaren 2005":0.8111,"McLaren 2006":0.6667,"McLaren 2007":0.7305,"McLaren 2008":0.7063,"McLaren 2009":0.504,"McLaren 2010":0.7252,"McLaren 2011":0.7582,"McLaren 2012":0.6403,"McLaren 2013":0.5629,"McLaren 2014":0.6373,"McLaren 2015":0.2706,"McLaren 2016":0.4103,"McLaren 2017":0.2994,"McLaren 2018":0.3336,"McLaren 2019":0.413,"McLaren 2020":0.4725,"McLaren 2021":0.5175,"McLaren 2022":0.3796,"McLaren 2023":0.439,"McLaren 2024":0.6673,"McLaren-Ford 1968":0.6285,"McLaren-Ford 1969":0.6462,"McLaren-Ford 1970":0.7552,"Mercedes 1954":0.7187,"Mercedes 1955":0.718,"Mercedes 2010":0.5815,"Mercedes 2011":0.5101,"Mercedes 2012":0.4454,"Mercedes 2013":0.6948,"Mercedes 2014":0.8436,"Mercedes 2015":0.8204,"Mercedes 2016":0.7928,"Mercedes 2017":0.8332,"Mercedes 2018":0.8292,"Mercedes 2019":0.8327,"Mercedes 2020":0.8083,"Mercedes 2021":0.7137,"Mercedes 2022":0.6739,"Mercedes 2023":0.6285,"Mercedes 2024":0.6292,"Minardi 1985":0.4063,"Minardi 1986":0.3708,"Minardi 1988":0.6385,"Minardi 1989":0.742,"Minardi 1990":0.5504,"Minardi 1991":0.6335,"Minardi 1992":0.6097,"Minardi 1993":0.6383,"Minardi 1994":0.5926,"Minardi 1995":0.7082,"Minardi 1996":0.4667,"Minardi 1997":0.4981,"Minardi 1998":0.6764,"Minardi 1999":0.6612,"Minardi 2000":0.6379,"Minardi 2001":0.2858,"Minardi 2002":0.4778,"Minardi 2003":0.4639,"Minardi 2005":0.2793,"Osella 1981":0.5603,"Osella 1982":0.3423,"Osella 1990":0.5488,"Parnelli 1975":0.4598,"Penske 1976":0.6152,"Penske 1977":0.505,"Porsche 1961":0.6703,"Porsche 1962":0.6024,"Prost 1997":0.7275,"Prost 1998":0.4443,"Prost 1999":0.5938,"Prost 2000":0.3718,"Prost 2001":0.567,"RAM 1984":0.5792,"RAM 1985":0.3601,"RB F1 Team 2024":0.3181,"Racing Point 2019":0.4513,"Racing Point 2020":0.6363,"Red Bull 2005":0.57,"Red Bull 2006":0.5697,"Red Bull 2007":0.5457,"Red Bull 2008":0.4878,"Red Bull 2009":0.6763,"Red Bull 2010":0.7468,"Red Bull 2011":0.8539,"Red Bull 2012":0.7708,"Red Bull 2013":0.8325,"Red Bull 2014":0.7311,"Red Bull 2015":0.5584,"Red Bull 2016":0.6719,"Red Bull 2017":0.5924,"Red Bull 2018":0.6582,"Red Bull 2019":0.5917,"Red Bull 2020":0.5787,"Red Bull 2021":0.6307,"Red Bull 2022":0.7693,"Red Bull 2023":0.7402,"Red Bull 2024":0.6045,"Renault 1979":0.688,"Renault 1980":0.8713,"Renault 1981":0.6046,"Renault 1982":0.6492,"Renault 1983":0.772,"Renault 1984":0.6131,"Renault 1985":0.626,"Renault 2002":0.6009,"Renault 2003":0.6649,"Renault 2004":0.641,"Renault 2005":0.7253,"Renault 2006":0.8049,"Renault 2007":0.6568,"Renault 2008":0.5286,"Renault 2009":0.4004,"Renault 2010":0.6321,"Renault 2011":0.5352,"Renault 2016":0.4228,"Renault 2017":0.4813,"Renault 2018":0.4322,"Renault 2019":0.4199,"Renault 2020":0.5732,"Sauber 1993":0.647,"Sauber 1994":0.5945,"Sauber 1995":0.6416,"Sauber 1996":0.5327,"Sauber 1997":0.6726,"Sauber 1998":0.5683,"Sauber 1999":0.4877,"Sauber 2000":0.587,"Sauber 2001":0.5228,"Sauber 2002":0.5136,"Sauber 2003":0.4554,"Sauber 2004":0.5686,"Sauber 2005":0.4946,"Sauber 2010":0.4426,"Sauber 2011":0.4726,"Sauber 2012":0.4565,"Sauber 2013":0.5325,"Sauber 2014":0.3674,"Sauber 2015":0.3381,"Sauber 2016":0.2242,"Sauber 2017":0.2105,"Sauber 2018":0.3122,"Sauber 2024":0.2179,"Shadow 1973":0.4817,"Shadow 1974":0.4465,"Shadow 1976":0.5975,"Shadow 1977":0.5457,"Shadow 1978":0.4275,"Shadow 1979":0.3554,"Shadow-Ford 1975":0.4747,"Spyker 2007":0.3082,"Spyker MF1 2006":0.2849,"Stewart 1998":0.4667,"Stewart 1999":0.7377,"Super Aguri 2006":0.4821,"Super Aguri 2007":0.5334,"Surtees 1971":0.6156,"Surtees 1972":0.6665,"Surtees 1973":0.4716,"Surtees 1974":0.4188,"Surtees 1975":0.4302,"Surtees 1976":0.5455,"Surtees 1977":0.4455,"Surtees 1978":0.4096,"Talbot-Lago 1950":0.8859,"Talbot-Lago 1951":0.837,"Team Lotus 1959":0.4521,"Team Lotus 1960":0.5353,"Team Lotus 1970":0.6179,"Team Lotus 1972":0.741,"Team Lotus 1973":0.7327,"Team Lotus 1974":0.6581,"Team Lotus 1975":0.5897,"Team Lotus 1976":0.5429,"Team Lotus 1977":0.623,"Team Lotus 1978":0.7217,"Team Lotus 1979":0.6992,"Team Lotus 1980":0.4061,"Team Lotus 1981":0.595,"Team Lotus 1982":0.6098,"Team Lotus 1983":0.539,"Team Lotus 1984":0.638,"Team Lotus 1985":0.7421,"Team Lotus 1986":0.8721,"Team Lotus 1987":0.8138,"Team Lotus 1988":0.6802,"Team Lotus 1989":0.6172,"Team Lotus 1990":0.712,"Team Lotus 1991":0.5563,"Team Lotus 1992":0.6246,"Team Lotus 1993":0.6336,"Team Lotus 1994":0.6139,"Theodore 1981":0.657,"Toleman 1983":0.6062,"Toleman 1984":0.6535,"Toro Rosso 2006":0.5124,"Toro Rosso 2007":0.3563,"Toro Rosso 2008":0.4521,"Toro Rosso 2009":0.498,"Toro Rosso 2010":0.6914,"Toro Rosso 2011":0.7108,"Toro Rosso 2012":0.3989,"Toro Rosso 2013":0.3455,"Toro Rosso 2014":0.4309,"Toro Rosso 2015":0.3352,"Toro Rosso 2016":0.3816,"Toro Rosso 2017":0.3149,"Toro Rosso 2018":0.2845,"Toro Rosso 2019":0.3763,"Toyota 2002":0.5408,"Toyota 2003":0.4955,"Toyota 2004":0.4159,"Toyota 2005":0.6679,"Toyota 2006":0.6353,"Toyota 2007":0.5007,"Toyota 2008":0.585,"Toyota 2009":0.5714,"Tyrrell 1971":0.6997,"Tyrrell 1972":0.7129,"Tyrrell 1973":0.7359,"Tyrrell 1974":0.7619,"Tyrrell 1975":0.6728,"Tyrrell 1976":0.8209,"Tyrrell 1977":0.5773,"Tyrrell 1978":0.6426,"Tyrrell 1979":0.7067,"Tyrrell 1980":0.4869,"Tyrrell 1981":0.5115,"Tyrrell 1982":0.7916,"Tyrrell 1983":0.5664,"Tyrrell 1985":0.6215,"Tyrrell 1986":0.6648,"Tyrrell 1987":0.5786,"Tyrrell 1988":0.6746,"Tyrrell 1989":0.6397,"Tyrrell 1990":0.6059,"Tyrrell 1991":0.5834,"Tyrrell 1992":0.6844,"Tyrrell 1993":0.5125,"Tyrrell 1994":0.6424,"Tyrrell 1995":0.5798,"Tyrrell 1996":0.5872,"Tyrrell 1997":0.5114,"Vanwall 1957":0.6964,"Vanwall 1958":0.8035,"Virgin 2010":0.227,"Virgin 2011":0.2116,"Williams 1978":0.6337,"Williams 1979":0.7156,"Williams 1980":0.8578,"Williams 1981":0.7295,"Williams 1982":0.6709,"Williams 1983":0.6196,"Williams 1984":0.6299,"Williams 1985":0.756,"Williams 1986":0.8498,"Williams 1987":0.8593,"Williams 1988":0.607,"Williams 1989":0.7753,"Williams 1990":0.7848,"Williams 1991":0.7971,"Williams 1992":0.8251,"Williams 1993":0.8497,"Williams 1994":0.7587,"Williams 1995":0.7566,"Williams 1996":0.8535,"Williams 1997":0.7043,"Williams 1998":0.6277,"Williams 1999":0.744,"Williams 2000":0.6785,"Williams 2001":0.7228,"Williams 2002":0.8257,"Williams 2003":0.8014,"Williams 2004":0.7429,"Williams 2005":0.5228,"Williams 2006":0.3292,"Williams 2007":0.509,"Williams 2008":0.4288,"Williams 2009":0.4885,"Williams 2010":0.4847,"Williams 2011":0.4507,"Williams 2012":0.5572,"Williams 2013":0.3875,"Williams 2014":0.6585,"Williams 2015":0.6674,"Williams 2016":0.5885,"Williams 2017":0.4931,"Williams 2018":0.3435,"Williams 2019":0.1038,"Williams 2020":0.183,"Williams 2021":0.255,"Williams 2022":0.2205,"Williams 2023":0.3151,"Williams 2024":0.2304,"Wolf 1976":0.4007,"Wolf 1977":0.7351,"Wolf 1978":0.5584,"Zakspeed 1986":0.5202},"titulaires":{"AGS 1988":[["Philippe Streiff",10.8]],"ATS 1978":[["Jean-Pierre Jarier",8.6],["Jochen Mass",10.0],["Keke Rosberg",12.3]],"ATS 1979":[["Hans-Joachim Stuck",11.1]],"ATS 1980":[["Marc Surer",10.2]],"ATS 1982":[["Manfred Winkelhock",11.6]],"ATS 1983":[["Manfred Winkelhock",12.3]],"ATS 1984":[["Gerhard Berger",11.3],["Manfred Winkelhock",11.5]],"Alfa Romeo 1950":[["Juan Fangio",1.0],["Nino Farina",3.8]],"Alfa Romeo 1951":[["Juan Fangio",4.5],["Nino Farina",3.3]],"Alfa Romeo 1979":[["Bruno Giacomelli",16.5],["Vittorio Brambilla",10.1]],"Alfa Romeo 1980":[["Andrea de Cesaris",20.0],["Bruno Giacomelli",10.5],["Vittorio Brambilla",17.1]],"Alfa Romeo 1981":[["Bruno Giacomelli",9.1],["Mario Andretti",9.5]],"Alfa Romeo 1982":[["Andrea de Cesaris",10.8],["Bruno Giacomelli",11.5]],"Alfa Romeo 1983":[["Andrea de Cesaris",7.1]],"Alfa Romeo 1984":[["Eddie Cheever",13.4],["Riccardo Patrese",9.2]],"Alfa Romeo 1985":[["Eddie Cheever",11.3],["Riccardo Patrese",11.4]],"Alfa Romeo 2019":[["Antonio Giovinazzi",13.9],["Kimi Räikkönen",11.2]],"Alfa Romeo 2020":[["Antonio Giovinazzi",14.3],["Kimi Räikkönen",13.0]],"Alfa Romeo 2021":[["Antonio Giovinazzi",12.9],["Kimi Räikkönen",12.9],["Robert Kubica",14.5]],"Alfa Romeo 2022":[["Guanyu Zhou",13.6],["Valtteri Bottas",10.8]],"Alfa Romeo 2023":[["Guanyu Zhou",13.7],["Valtteri Bottas",13.7]],"AlphaTauri 2020":[["Daniil Kvyat",11.0],["Pierre Gasly",9.1]],"AlphaTauri 2021":[["Pierre Gasly",7.9],["Yuki Tsunoda",12.2]],"AlphaTauri 2022":[["Pierre Gasly",11.8],["Yuki Tsunoda",13.8]],"AlphaTauri 2023":[["Daniel Ricciardo",12.8],["Yuki Tsunoda",12.7]],"Alpine F1 Team 2021":[["Esteban Ocon",9.7],["Fernando Alonso",9.0]],"Alpine F1 Team 2022":[["Esteban Ocon",8.2],["Fernando Alonso",8.6]],"Alpine F1 Team 2023":[["Esteban Ocon",10.4],["Pierre Gasly",10.7]],"Alpine F1 Team 2024":[["Esteban Ocon",13.7],["Pierre Gasly",11.5]],"Arrows 1978":[["Riccardo Patrese",8.3],["Rolf Stommelen",11.3]],"Arrows 1979":[["Jochen Mass",8.4],["Riccardo Patrese",11.1]],"Arrows 1980":[["Jochen Mass",8.6],["Riccardo Patrese",10.3]],"Arrows 1981":[["Riccardo Patrese",10.0]],"Arrows 1982":[["Marc Surer",7.2]],"Arrows 1983":[["Marc Surer",8.2],["Thierry Boutsen",7.9]],"Arrows 1984":[["Marc Surer",10.4],["Thierry Boutsen",7.5]],"Arrows 1985":[["Gerhard Berger",9.3],["Thierry Boutsen",6.6]],"Arrows 1986":[["Marc Surer",7.8],["Thierry Boutsen",6.9]],"Arrows 1987":[["Derek Warwick",8.9],["Eddie Cheever",4.5]],"Arrows 1988":[["Derek Warwick",7.4],["Eddie Cheever",5.7]],"Arrows 1989":[["Derek Warwick",8.6],["Eddie Cheever",8.2]],"Arrows 1990":[["Alex Caffi",7.0],["Michele Alboreto",10.2]],"Arrows 1997":[["Damon Hill",9.6],["Pedro Diniz",12.0]],"Arrows 1998":[["Mika Salo",12.9],["Pedro Diniz",12.1]],"Arrows 1999":[["Pedro de la Rosa",12.0]],"Arrows 2000":[["Jos Verstappen",10.2],["Pedro de la Rosa",13.2]],"Arrows 2001":[["Jos Verstappen",9.9]],"Arrows 2002":[["Heinz-Harald Frentzen",9.1]],"Aston Martin 2021":[["Lance Stroll",12.0],["Sebastian Vettel",11.1]],"Aston Martin 2022":[["Lance Stroll",11.6],["Nico Hülkenberg",14.8],["Sebastian Vettel",11.0]],"Aston Martin 2023":[["Fernando Alonso",5.6],["Lance Stroll",9.9]],"Aston Martin 2024":[["Fernando Alonso",9.9],["Lance Stroll",12.9]],"BAR 1999":[["Jacques Villeneuve",12.5],["Mika Salo",6.9],["Ricardo Zonta",11.1]],"BAR 2000":[["Jacques Villeneuve",6.9],["Ricardo Zonta",10.5]],"BAR 2001":[["Jacques Villeneuve",7.8],["Olivier Panis",8.6]],"BAR 2002":[["Jacques Villeneuve",7.7],["Olivier Panis",11.1]],"BAR 2003":[["Jacques Villeneuve",8.7],["Jenson Button",7.9],["Takuma Sato",6.0]],"BAR 2004":[["Jenson Button",4.2],["Takuma Sato",7.7]],"BAR 2005":[["Jenson Button",6.7],["Takuma Sato",12.7]],"BMW Sauber 2006":[["Jacques Villeneuve",10.0],["Nick Heidfeld",8.6],["Robert Kubica",8.4]],"BMW Sauber 2007":[["Nick Heidfeld",4.4],["Robert Kubica",6.8],["Sebastian Vettel",7.3]],"BMW Sauber 2008":[["Nick Heidfeld",6.4],["Robert Kubica",5.5]],"BMW Sauber 2009":[["Nick Heidfeld",10.1],["Robert Kubica",10.3]],"BRM 1958":[["Harry Schell",7.1],["Jean Behra",4.2],["Jo Bonnier",3.4]],"BRM 1959":[["Harry Schell",7.2],["Jo Bonnier",5.0],["Stirling Moss",1.8]],"BRM 1960":[["Dan Gurney",12.4],["Graham Hill",10.7],["Jo Bonnier",5.9]],"BRM 1961":[["Graham Hill",9.7],["Tony Brooks",7.4]],"BRM 1962":[["Graham Hill",2.8],["Richie Ginther",9.1]],"BRM 1963":[["Graham Hill",2.4],["Lorenzo Bandini",11.7],["Maurice Trintignant",9.0],["Richie Ginther",3.1]],"BRM 1964":[["Graham Hill",3.4],["Maurice Trintignant",12.9],["Richie Ginther",5.6]],"BRM 1965":[["Graham Hill",2.9],["Jackie Stewart",3.1]],"BRM 1966":[["Graham Hill",5.3],["Jackie Stewart",5.2]],"BRM 1968":[["Pedro Rodríguez",6.2]],"BRM 1969":[["Jackie Oliver",11.7],["John Surtees",7.3]],"BRM 1970":[["Jackie Oliver",10.7],["Pedro Rodríguez",5.8]],"BRM 1971":[["Howden Ganley",8.3],["Jo Siffert",4.9],["Pedro Rodríguez",5.2]],"BRM 1972":[["Howden Ganley",8.3],["Jean-Pierre Beltoise",7.0]],"BRM 1973":[["Clay Regazzoni",8.3],["Jean-Pierre Beltoise",8.2],["Niki Lauda",10.6]],"BRM 1974":[["Chris Amon",7.1],["Henri Pescarolo",11.5],["Jean-Pierre Beltoise",7.4]],"BRP 1964":[["Innes Ireland",9.6]],"Benetton 1986":[["Gerhard Berger",5.8]],"Benetton 1987":[["Thierry Boutsen",5.6]],"Benetton 1988":[["Alessandro Nannini",6.2],["Thierry Boutsen",4.2]],"Benetton 1989":[["Alessandro Nannini",4.7],["Emanuele Pirro",8.8],["Johnny Herbert",7.7]],"Benetton 1990":[["Alessandro Nannini",7.3],["Nelson Piquet",3.4]],"Benetton 1991":[["Michael Schumacher",7.6],["Nelson Piquet",5.4]],"Benetton 1992":[["Martin Brundle",5.1],["Michael Schumacher",4.9]],"Benetton 1993":[["Michael Schumacher",5.0],["Riccardo Patrese",7.2]],"Benetton 1994":[["Johnny Herbert",17.0],["Jos Verstappen",10.6],["Jyrki Järvilehto",10.0],["Michael Schumacher",2.4]],"Benetton 1995":[["Johnny Herbert",6.1],["Michael Schumacher",4.7]],"Benetton 1996":[["Gerhard Berger",5.7],["Jean Alesi",6.5]],"Benetton 1997":[["Alexander Wurz",7.8],["Gerhard Berger",6.5],["Jean Alesi",6.4]],"Benetton 1998":[["Alexander Wurz",7.2],["Giancarlo Fisichella",8.1]],"Benetton 1999":[["Alexander Wurz",9.9],["Giancarlo Fisichella",8.3]],"Benetton 2000":[["Alexander Wurz",10.4],["Giancarlo Fisichella",8.6]],"Benetton 2001":[["Giancarlo Fisichella",9.6],["Jenson Button",10.6]],"Brabham 1963":[["Dan Gurney",3.6],["Jack Brabham",6.8]],"Brabham 1970":[["Jack Brabham",6.2],["Rolf Stommelen",5.8]],"Brabham 1971":[["Graham Hill",11.5]],"Brabham 1972":[["Carlos Reutemann",7.4],["Graham Hill",7.5]],"Brabham 1973":[["Carlos Reutemann",5.0],["Rolf Stommelen",9.7]],"Brabham 1974":[["Carlos Pace",5.8],["Carlos Reutemann",5.8],["John Watson",7.4]],"Brabham 1975":[["Carlos Pace",7.2],["Carlos Reutemann",4.8]],"Brabham 1977":[["Carlos Pace",6.9],["Hans-Joachim Stuck",7.1],["John Watson",9.7]],"Brabham 1978":[["John Watson",7.1],["Nelson Piquet",10.0],["Niki Lauda",4.9]],"Brabham 1980":[["Hector Rebaque",6.5],["Nelson Piquet",4.4]],"Brabham 1981":[["Hector Rebaque",8.1],["Nelson Piquet",5.7]],"Brabham 1982":[["Nelson Piquet",7.9],["Riccardo Patrese",8.2]],"Brabham 1983":[["Nelson Piquet",3.0],["Riccardo Patrese",5.3]],"Brabham 1984":[["Manfred Winkelhock",7.6],["Nelson Piquet",4.2]],"Brabham 1985":[["Marc Surer",6.4],["Nelson Piquet",6.8]],"Brabham 1986":[["Derek Warwick",9.5],["Elio de Angelis",6.5],["Riccardo Patrese",9.2]],"Brabham 1987":[["Andrea de Cesaris",8.9],["Riccardo Patrese",6.5]],"Brabham 1989":[["Martin Brundle",7.6],["Stefano Modena",9.9]],"Brabham 1990":[["Stefano Modena",10.6]],"Brabham 1991":[["Mark Blundell",11.0],["Martin Brundle",8.2]],"Brabham-Alfa Romeo 1976":[["Carlos Pace",7.8],["Carlos Reutemann",12.7],["Rolf Stommelen",4.8]],"Brabham-Alfa Romeo 1979":[["Nelson Piquet",13.8],["Niki Lauda",12.4]],"Brabham-BRM 1964":[["Jo Bonnier",9.9],["Jo Siffert",9.1]],"Brabham-BRM 1965":[["Jo Siffert",8.8]],"Brabham-Climax 1964":[["Dan Gurney",6.5],["Jack Brabham",4.8],["Jo Bonnier",9.0]],"Brabham-Climax 1965":[["Dan Gurney",4.3],["Denny Hulme",6.7],["Jack Brabham",5.2],["Jo Bonnier",7.6]],"Brabham-Ford 1969":[["Jack Brabham",7.3],["Jacky Ickx",3.6]],"Brabham-Repco 1966":[["Denny Hulme",2.9],["Jack Brabham",1.8]],"Brabham-Repco 1967":[["Denny Hulme",2.5],["Jack Brabham",2.9]],"Brabham-Repco 1968":[["Jack Brabham",10.9],["Jochen Rindt",6.9]],"Brawn 2009":[["Jenson Button",4.4],["Rubens Barrichello",4.6]],"Caterham 2012":[["Heikki Kovalainen",13.8],["Vitaly Petrov",13.6]],"Caterham 2013":[["Charles Pic",15.3]],"Caterham 2014":[["Kamui Kobayashi",15.0],["Marcus Ericsson",16.2]],"Cooper 1958":[["Bruce McLaren",7.3],["Jack Brabham",8.9],["Maurice Trintignant",6.5],["Stirling Moss",1.0]],"Cooper-Climax 1959":[["Bruce McLaren",3.6],["Jack Brabham",2.4],["Maurice Trintignant",6.2],["Stirling Moss",1.0]],"Cooper-Climax 1960":[["Bruce McLaren",2.4],["Jack Brabham",1.4],["Maurice Trintignant",2.7],["Phil Hill",5.3],["Stirling Moss",3.6],["Tony Brooks",8.7]],"Cooper-Climax 1961":[["Bruce McLaren",6.3],["Jack Brabham",10.2],["John Surtees",10.6]],"Cooper-Climax 1962":[["Bruce McLaren",3.0]],"Cooper-Climax 1963":[["Bruce McLaren",5.6],["Jo Bonnier",7.1]],"Cooper-Climax 1964":[["Bruce McLaren",5.2],["Jo Bonnier",6.1],["Phil Hill",8.3]],"Cooper-Climax 1965":[["Bruce McLaren",5.7],["Jochen Rindt",9.9]],"Cooper-Maserati 1961":[["Lorenzo Bandini",6.6],["Maurice Trintignant",8.2]],"Cooper-Maserati 1966":[["Chris Amon",9.3],["Jo Bonnier",8.6],["Jo Siffert",11.5],["Jochen Rindt",6.5],["John Surtees",2.1],["Richie Ginther",6.1]],"Cooper-Maserati 1967":[["Jacky Ickx",6.6],["Jo Bonnier",7.9],["Jo Siffert",7.8],["Jochen Rindt",4.4],["Pedro Rodríguez",5.9]],"Dallara 1988":[["Alex Caffi",10.2]],"Dallara 1989":[["Alex Caffi",9.0],["Andrea de Cesaris",7.9]],"Dallara 1990":[["Andrea de Cesaris",14.6],["Emanuele Pirro",14.3],["Gianni Morbidelli",10.9]],"Dallara 1991":[["Emanuele Pirro",8.6],["Jyrki Järvilehto",9.1]],"Dallara 1992":[["Jyrki Järvilehto",7.4],["Pierluigi Martini",10.6]],"Embassy Hill 1975":[["Alan Jones",8.9],["Rolf Stommelen",10.9]],"Ensign 1976":[["Chris Amon",10.5],["Jacky Ickx",11.6]],"Ensign 1977":[["Clay Regazzoni",10.9],["Jacky Ickx",10.0],["Patrick Tambay",4.7]],"Ensign 1978":[["Brett Lunger",10.1],["Derek Daly",6.8],["Jacky Ickx",10.1]],"Euro Brun 1988":[["Stefano Modena",9.5]],"Ferrari 1951":[["Alberto Ascari",2.8]],"Ferrari 1952":[["Alberto Ascari",1.0],["Louis Rosier",13.7],["Nino Farina",2.5]],"Ferrari 1953":[["Alberto Ascari",3.1],["Louis Rosier",9.6],["Mike Hawthorn",3.5],["Nino Farina",4.2]],"Ferrari 1954":[["Louis Rosier",14.1],["Maurice Trintignant",4.0],["Mike Hawthorn",2.8],["Nino Farina",2.3]],"Ferrari 1955":[["Maurice Trintignant",5.0],["Mike Hawthorn",6.6],["Nino Farina",3.4]],"Ferrari 1956":[["Juan Fangio",3.1]],"Ferrari 1957":[["Maurice Trintignant",5.0],["Mike Hawthorn",7.5]],"Ferrari 1958":[["Mike Hawthorn",2.8],["Phil Hill",4.2]],"Ferrari 1959":[["Dan Gurney",3.2],["Jean Behra",6.4],["Phil Hill",6.3],["Tony Brooks",3.7]],"Ferrari 1960":[["Phil Hill",6.2],["Richie Ginther",5.5]],"Ferrari 1961":[["Phil Hill",2.7],["Richie Ginther",4.0]],"Ferrari 1962":[["Lorenzo Bandini",9.6],["Phil Hill",4.8]],"Ferrari 1963":[["John Surtees",2.8],["Lorenzo Bandini",4.8]],"Ferrari 1964":[["John Surtees",1.8],["Lorenzo Bandini",4.1],["Pedro Rodríguez",6.3]],"Ferrari 1965":[["John Surtees",4.1],["Lorenzo Bandini",6.9],["Pedro Rodríguez",6.8]],"Ferrari 1966":[["John Surtees",1.0],["Lorenzo Bandini",4.8]],"Ferrari 1967":[["Chris Amon",4.5],["Lorenzo Bandini",8.6]],"Ferrari 1968":[["Chris Amon",9.4],["Jacky Ickx",5.5]],"Ferrari 1970":[["Clay Regazzoni",3.6],["Jacky Ickx",4.9]],"Ferrari 1971":[["Clay Regazzoni",8.9],["Jacky Ickx",6.5],["Mario Andretti",5.1]],"Ferrari 1972":[["Clay Regazzoni",8.1],["Jacky Ickx",4.6],["Mario Andretti",4.4]],"Ferrari 1973":[["Jacky Ickx",7.7]],"Ferrari 1974":[["Clay Regazzoni",3.0],["Niki Lauda",5.6]],"Ferrari 1975":[["Clay Regazzoni",5.5],["Niki Lauda",4.0]],"Ferrari 1976":[["Carlos Reutemann",7.1],["Clay Regazzoni",5.3],["Niki Lauda",3.5]],"Ferrari 1977":[["Carlos Reutemann",6.1],["Gilles Villeneuve",16.5],["Niki Lauda",2.1]],"Ferrari 1978":[["Carlos Reutemann",5.9],["Gilles Villeneuve",7.2]],"Ferrari 1979":[["Gilles Villeneuve",3.0],["Jody Scheckter",3.8]],"Ferrari 1980":[["Gilles Villeneuve",6.7],["Jody Scheckter",8.3]],"Ferrari 1981":[["Didier Pironi",8.6],["Gilles Villeneuve",8.7]],"Ferrari 1982":[["Didier Pironi",7.2],["Gilles Villeneuve",11.6],["Mario Andretti",2.5],["Patrick Tambay",3.0]],"Ferrari 1983":[["Patrick Tambay",4.8],["René Arnoux",3.2]],"Ferrari 1984":[["Michele Alboreto",3.7],["René Arnoux",5.0]],"Ferrari 1985":[["Michele Alboreto",2.0],["René Arnoux",3.4],["Stefan Johansson",7.5]],"Ferrari 1986":[["Michele Alboreto",7.4],["Stefan Johansson",5.4]],"Ferrari 1987":[["Gerhard Berger",4.3],["Michele Alboreto",3.5]],"Ferrari 1988":[["Gerhard Berger",5.0],["Michele Alboreto",6.0]],"Ferrari 1989":[["Gerhard Berger",11.5],["Nigel Mansell",3.1]],"Ferrari 1990":[["Alain Prost",3.3],["Nigel Mansell",4.8]],"Ferrari 1991":[["Alain Prost",5.2],["Gianni Morbidelli",4.8],["Jean Alesi",7.1]],"Ferrari 1992":[["Ivan Capelli",11.2],["Jean Alesi",7.1],["Nicola Larini",9.0]],"Ferrari 1993":[["Gerhard Berger",8.5],["Jean Alesi",5.9]],"Ferrari 1994":[["Gerhard Berger",2.3],["Jean Alesi",5.7],["Nicola Larini",10.5]],"Ferrari 1995":[["Gerhard Berger",4.2],["Jean Alesi",4.7]],"Ferrari 1996":[["Eddie Irvine",7.8],["Michael Schumacher",4.1]],"Ferrari 1997":[["Eddie Irvine",9.4],["Michael Schumacher",4.6]],"Ferrari 1998":[["Eddie Irvine",4.9],["Michael Schumacher",3.0]],"Ferrari 1999":[["Eddie Irvine",3.1],["Michael Schumacher",4.0],["Mika Salo",6.1]],"Ferrari 2000":[["Michael Schumacher",3.8],["Rubens Barrichello",3.6]],"Ferrari 2001":[["Michael Schumacher",1.5],["Rubens Barrichello",4.8]],"Ferrari 2002":[["Michael Schumacher",1.4],["Rubens Barrichello",3.1]],"Ferrari 2003":[["Michael Schumacher",4.2],["Rubens Barrichello",6.9]],"Ferrari 2004":[["Michael Schumacher",2.6],["Rubens Barrichello",4.0]],"Ferrari 2005":[["Michael Schumacher",7.4],["Rubens Barrichello",7.8]],"Ferrari 2006":[["Felipe Massa",5.7],["Michael Schumacher",2.9]],"Ferrari 2007":[["Felipe Massa",3.4],["Kimi Räikkönen",2.4]],"Ferrari 2008":[["Felipe Massa",4.8],["Kimi Räikkönen",6.2]],"Ferrari 2009":[["Felipe Massa",6.6],["Giancarlo Fisichella",12.2],["Kimi Räikkönen",6.5],["Luca Badoer",15.5]],"Ferrari 2010":[["Felipe Massa",6.7],["Fernando Alonso",4.3]],"Ferrari 2011":[["Felipe Massa",6.2],["Fernando Alonso",3.8]],"Ferrari 2012":[["Felipe Massa",7.2],["Fernando Alonso",4.5]],"Ferrari 2013":[["Felipe Massa",8.0],["Fernando Alonso",4.6]],"Ferrari 2014":[["Fernando Alonso",5.2],["Kimi Räikkönen",9.3]],"Ferrari 2015":[["Kimi Räikkönen",6.6],["Sebastian Vettel",3.7]],"Ferrari 2016":[["Kimi Räikkönen",5.9],["Sebastian Vettel",5.4]],"Ferrari 2017":[["Kimi Räikkönen",5.7],["Sebastian Vettel",3.4]],"Ferrari 2018":[["Kimi Räikkönen",3.2],["Sebastian Vettel",3.9]],"Ferrari 2019":[["Charles Leclerc",5.6],["Sebastian Vettel",5.1]],"Ferrari 2020":[["Charles Leclerc",9.3],["Sebastian Vettel",11.0]],"Ferrari 2021":[["Carlos Sainz",6.5],["Charles Leclerc",7.1]],"Ferrari 2022":[["Carlos Sainz",6.8],["Charles Leclerc",4.1]],"Ferrari 2023":[["Carlos Sainz",6.4],["Charles Leclerc",5.7]],"Ferrari 2024":[["Carlos Sainz",5.2],["Charles Leclerc",3.9]],"Fittipaldi 1976":[["Emerson Fittipaldi",8.8]],"Fittipaldi 1977":[["Emerson Fittipaldi",7.9]],"Fittipaldi 1978":[["Emerson Fittipaldi",7.7]],"Fittipaldi 1979":[["Emerson Fittipaldi",7.7]],"Fittipaldi 1980":[["Emerson Fittipaldi",9.2],["Keke Rosberg",8.8]],"Footwork 1992":[["Aguri Suzuki",9.4],["Michele Alboreto",6.2]],"Footwork 1993":[["Aguri Suzuki",12.7],["Derek Warwick",10.1]],"Footwork 1994":[["Christian Fittipaldi",6.9],["Gianni Morbidelli",12.0]],"Footwork 1995":[["Gianni Morbidelli",9.3]],"Footwork 1996":[["Jos Verstappen",12.8]],"Force India 2008":[["Adrian Sutil",16.9],["Giancarlo Fisichella",15.6]],"Force India 2009":[["Adrian Sutil",14.6],["Giancarlo Fisichella",11.9],["Vitantonio Liuzzi",13.8]],"Force India 2010":[["Adrian Sutil",9.3],["Vitantonio Liuzzi",12.3]],"Force India 2011":[["Adrian Sutil",8.9],["Paul di Resta",9.3]],"Force India 2012":[["Nico Hülkenberg",9.0],["Paul di Resta",9.3]],"Force India 2013":[["Adrian Sutil",11.4],["Paul di Resta",10.7]],"Force India 2014":[["Nico Hülkenberg",7.8],["Sergio Pérez",10.1]],"Force India 2015":[["Nico Hülkenberg",11.1],["Sergio Pérez",8.7]],"Force India 2016":[["Nico Hülkenberg",9.6],["Sergio Pérez",7.5]],"Force India 2017":[["Esteban Ocon",8.4],["Sergio Pérez",7.4]],"Force India 2018":[["Esteban Ocon",10.9],["Sergio Pérez",9.8]],"Forti 1995":[["Pedro Diniz",11.2]],"Gordini 1952":[["Jean Behra",7.4],["Maurice Trintignant",10.8]],"Gordini 1953":[["Harry Schell",7.6],["Jean Behra",7.5],["Maurice Trintignant",5.9]],"HRT 2010":[["Bruno Senna",15.3],["Christian Klien",17.5]],"HRT 2011":[["Daniel Ricciardo",15.8],["Narain Karthikeyan",16.7],["Vitantonio Liuzzi",16.6]],"HRT 2012":[["Narain Karthikeyan",17.0],["Pedro de la Rosa",16.4]],"Haas F1 Team 2016":[["Esteban Gutiérrez",12.9],["Romain Grosjean",10.7]],"Haas F1 Team 2017":[["Kevin Magnussen",12.0],["Romain Grosjean",11.4]],"Haas F1 Team 2018":[["Kevin Magnussen",10.6],["Romain Grosjean",12.0]],"Haas F1 Team 2019":[["Kevin Magnussen",13.4],["Romain Grosjean",13.8]],"Haas F1 Team 2020":[["Kevin Magnussen",15.0],["Romain Grosjean",15.3]],"Haas F1 Team 2021":[["Mick Schumacher",16.8]],"Haas F1 Team 2022":[["Kevin Magnussen",13.7],["Mick Schumacher",13.9]],"Haas F1 Team 2023":[["Kevin Magnussen",15.4],["Nico Hülkenberg",14.1]],"Haas F1 Team 2024":[["Kevin Magnussen",13.4],["Nico Hülkenberg",11.3]],"Hesketh 1974":[["James Hunt",9.4]],"Hesketh 1975":[["Alan Jones",15.3],["Brett Lunger",9.5],["James Hunt",5.0]],"Hesketh 1977":[["Rupert Keegan",11.7]],"Honda 1967":[["John Surtees",3.6]],"Honda 1968":[["Jo Bonnier",4.8],["John Surtees",6.9]],"Honda 2006":[["Jenson Button",5.5],["Rubens Barrichello",7.2]],"Honda 2007":[["Jenson Button",11.0],["Rubens Barrichello",11.5]],"Honda 2008":[["Jenson Button",13.5],["Rubens Barrichello",12.4]],"Iso Marlboro 1973":[["Henri Pescarolo",9.1],["Howden Ganley",9.0],["Jacky Ickx",5.6]],"Jaguar 2000":[["Eddie Irvine",10.6],["Johnny Herbert",9.6]],"Jaguar 2001":[["Eddie Irvine",11.0],["Pedro de la Rosa",11.7]],"Jaguar 2002":[["Eddie Irvine",7.8],["Pedro de la Rosa",11.0]],"Jaguar 2003":[["Mark Webber",9.1]],"Jaguar 2004":[["Christian Klien",12.9],["Mark Webber",11.3]],"Jordan 1991":[["Alessandro Zanardi",7.1],["Andrea de Cesaris",6.9]],"Jordan 1992":[["Maurício Gugelmin",12.4],["Stefano Modena",10.9]],"Jordan 1993":[["Eddie Irvine",11.4],["Ivan Capelli",18.5],["Rubens Barrichello",11.1],["Thierry Boutsen",8.9]],"Jordan 1994":[["Andrea de Cesaris",7.1],["Eddie Irvine",11.2],["Rubens Barrichello",8.3]],"Jordan 1995":[["Eddie Irvine",7.1],["Rubens Barrichello",7.7]],"Jordan 1996":[["Martin Brundle",10.1],["Rubens Barrichello",8.4]],"Jordan 1997":[["Giancarlo Fisichella",8.4],["Ralf Schumacher",9.7]],"Jordan 1998":[["Damon Hill",6.8],["Ralf Schumacher",8.9]],"Jordan 1999":[["Damon Hill",11.3],["Heinz-Harald Frentzen",3.9]],"Jordan 2000":[["Heinz-Harald Frentzen",8.0],["Jarno Trulli",11.8]],"Jordan 2001":[["Heinz-Harald Frentzen",9.6],["Jarno Trulli",8.3],["Jean Alesi",9.7],["Ricardo Zonta",12.3]],"Jordan 2002":[["Giancarlo Fisichella",8.9],["Takuma Sato",11.7]],"Jordan 2003":[["Giancarlo Fisichella",9.2]],"Jordan 2004":[["Nick Heidfeld",12.2],["Timo Glock",13.0]],"Jordan 2005":[["Narain Karthikeyan",14.5],["Tiago Monteiro",13.1]],"Lambo 1991":[["Nicola Larini",13.8]],"Larrousse 1987":[["Philippe Alliot",9.6]],"Larrousse 1988":[["Aguri Suzuki",12.4],["Philippe Alliot",10.8]],"Larrousse 1989":[["Michele Alboreto",12.0],["Philippe Alliot",12.5],["Éric Bernard",8.6]],"Larrousse 1990":[["Aguri Suzuki",9.3],["Éric Bernard",5.6]],"Larrousse 1992":[["Ukyo Katayama",11.4]],"Larrousse 1993":[["Philippe Alliot",8.6],["Érik Comas",7.5]],"Larrousse 1994":[["Érik Comas",6.4]],"Leyton House 1990":[["Ivan Capelli",7.7],["Maurício Gugelmin",7.5]],"Leyton House 1991":[["Ivan Capelli",13.4],["Karl Wendlinger",17.3],["Maurício Gugelmin",7.7]],"Ligier 1976":[["Jacques Laffite",5.9]],"Ligier 1977":[["Jacques Laffite",6.8]],"Ligier 1978":[["Jacques Laffite",5.2]],"Ligier 1979":[["Jacky Ickx",9.6],["Jacques Laffite",6.0],["Patrick Depailler",6.6]],"Ligier 1980":[["Didier Pironi",5.5],["Jacques Laffite",3.9]],"Ligier 1981":[["Jacques Laffite",4.6],["Jean-Pierre Jarier",6.0],["Patrick Tambay",18.6]],"Ligier 1982":[["Eddie Cheever",4.8],["Jacques Laffite",7.5]],"Ligier 1983":[["Jean-Pierre Jarier",9.3]],"Ligier 1984":[["Andrea de Cesaris",9.5]],"Ligier 1985":[["Andrea de Cesaris",13.2],["Jacques Laffite",5.8],["Philippe Streiff",6.2]],"Ligier 1986":[["Jacques Laffite",6.1],["Philippe Alliot",6.1],["René Arnoux",5.2]],"Ligier 1987":[["René Arnoux",8.7]],"Ligier 1988":[["René Arnoux",14.1],["Stefan Johansson",7.3]],"Ligier 1989":[["Olivier Grouillard",7.1],["René Arnoux",11.0]],"Ligier 1990":[["Nicola Larini",9.1],["Philippe Alliot",10.2]],"Ligier 1991":[["Thierry Boutsen",10.8],["Érik Comas",8.7]],"Ligier 1992":[["Thierry Boutsen",9.6],["Érik Comas",8.2]],"Ligier 1993":[["Mark Blundell",10.4],["Martin Brundle",7.8]],"Ligier 1994":[["Johnny Herbert",6.3],["Olivier Panis",7.4],["Éric Bernard",8.6]],"Ligier 1995":[["Aguri Suzuki",11.4],["Martin Brundle",8.6],["Olivier Panis",8.6]],"Ligier 1996":[["Olivier Panis",10.0],["Pedro Diniz",11.4]],"Lola 1962":[["John Surtees",6.3]],"Lola 1974":[["Graham Hill",8.1],["Rolf Stommelen",12.4]],"Lola 1975":[["Graham Hill",9.6],["Rolf Stommelen",10.8]],"Lola 1986":[["Alan Jones",11.8],["Patrick Tambay",12.7]],"Lola 1991":[["Aguri Suzuki",15.8],["Éric Bernard",10.4]],"Lola 1993":[["Luca Badoer",10.2],["Michele Alboreto",10.3]],"Lotus 2010":[["Heikki Kovalainen",13.6],["Jarno Trulli",14.1]],"Lotus 2011":[["Heikki Kovalainen",13.7],["Jarno Trulli",14.2]],"Lotus F1 2012":[["Kimi Räikkönen",4.7],["Romain Grosjean",10.5]],"Lotus F1 2013":[["Heikki Kovalainen",13.2],["Kimi Räikkönen",5.3],["Romain Grosjean",6.0]],"Lotus F1 2014":[["Pastor Maldonado",12.9],["Romain Grosjean",12.8]],"Lotus F1 2015":[["Pastor Maldonado",13.1],["Romain Grosjean",10.1]],"Lotus-BRM 1963":[["Innes Ireland",16.2],["Jo Siffert",8.8]],"Lotus-BRM 1964":[["Chris Amon",8.6],["Jo Siffert",9.9],["Mike Hailwood",8.2],["Peter Revson",12.9]],"Lotus-Climax 1961":[["Innes Ireland",3.7],["Jim Clark",8.3],["Stirling Moss",3.7]],"Lotus-Climax 1962":[["Innes Ireland",10.6],["Jack Brabham",10.0],["Jim Clark",3.1],["Jo Siffert",10.2],["Maurice Trintignant",11.9]],"Lotus-Climax 1963":[["Jim Clark",1.3],["Maurice Trintignant",8.4],["Mike Hailwood",7.0]],"Lotus-Climax 1965":[["Jim Clark",1.0]],"Lotus-Ford 1967":[["Graham Hill",3.3],["Jackie Oliver",4.3],["Jim Clark",2.3]],"Lotus-Ford 1968":[["Graham Hill",2.8],["Jackie Oliver",11.3],["Jim Clark",1.0],["Jo Siffert",6.2]],"Lotus-Ford 1969":[["Graham Hill",7.8],["Jo Siffert",8.7],["Jochen Rindt",5.3],["Mario Andretti",20.0]],"Lotus-Ford 1971":[["Emerson Fittipaldi",3.7]],"MF1 2006":[["Christijan Albers",13.7],["Tiago Monteiro",13.5]],"Manor Marussia 2016":[["Esteban Ocon",15.6],["Pascal Wehrlein",15.5]],"March 1970":[["Chris Amon",4.2],["François Cevert",7.7],["Jackie Stewart",3.3],["Jo Siffert",10.0],["Mario Andretti",10.2],["Ronnie Peterson",8.7]],"March 1972":[["Carlos Pace",10.6],["Henri Pescarolo",10.6],["Niki Lauda",9.2],["Rolf Stommelen",11.0],["Ronnie Peterson",6.5]],"March 1973":[["Henri Pescarolo",7.3],["James Hunt",6.4],["Jean-Pierre Jarier",9.5]],"March 1974":[["Hans-Joachim Stuck",10.4],["James Hunt",7.3],["Vittorio Brambilla",9.9]],"March 1975":[["Hans-Joachim Stuck",13.0],["Vittorio Brambilla",6.5]],"March 1976":[["Hans-Joachim Stuck",9.9],["Ronnie Peterson",10.9],["Vittorio Brambilla",10.5]],"March 1982":[["Jochen Mass",8.6],["Rupert Keegan",13.5]],"March 1987":[["Ivan Capelli",10.5]],"March 1988":[["Ivan Capelli",5.3],["Maurício Gugelmin",7.9]],"March 1989":[["Ivan Capelli",11.6],["Maurício Gugelmin",6.5]],"March 1992":[["Karl Wendlinger",10.3]],"March-Ford 1971":[["Henri Pescarolo",6.7],["Ronnie Peterson",3.7]],"Marussia 2012":[["Charles Pic",15.0],["Timo Glock",14.4]],"Maserati 1953":[["Juan Fangio",3.7]],"Maserati 1954":[["Harry Schell",7.5],["Juan Fangio",1.0],["Louis Rosier",7.4],["Stirling Moss",7.1]],"Maserati 1955":[["Harry Schell",8.3],["Jean Behra",9.9],["Louis Rosier",12.6]],"Maserati 1956":[["Jean Behra",4.4],["Louis Rosier",7.6],["Mike Hawthorn",4.8],["Stirling Moss",2.9]],"Maserati 1957":[["Harry Schell",5.2],["Jean Behra",4.9],["Jo Bonnier",11.7],["Juan Fangio",1.4],["Stirling Moss",12.9]],"Maserati 1958":[["Harry Schell",11.6],["Jean Behra",9.4],["Jo Bonnier",11.5],["Juan Fangio",5.5],["Maurice Trintignant",7.3],["Phil Hill",6.4]],"Matra 1968":[["Henri Pescarolo",8.6],["Jean-Pierre Beltoise",8.9]],"Matra 1970":[["Henri Pescarolo",7.8],["Jean-Pierre Beltoise",4.2]],"Matra 1971":[["Chris Amon",8.4],["Jean-Pierre Beltoise",7.9]],"Matra 1972":[["Chris Amon",6.4]],"Matra-Ford 1968":[["Jackie Stewart",3.5],["Jean-Pierre Beltoise",6.3]],"Matra-Ford 1969":[["Jackie Stewart",2.9],["Jean-Pierre Beltoise",5.3]],"McLaren 1971":[["Denny Hulme",7.2],["Jackie Oliver",11.4],["Jo Bonnier",8.4]],"McLaren 1972":[["Denny Hulme",3.7],["Jody Scheckter",6.1],["Peter Revson",3.2]],"McLaren 1973":[["Denny Hulme",5.9],["Jacky Ickx",2.8],["Jody Scheckter",14.6],["Peter Revson",4.9]],"McLaren 1974":[["Denny Hulme",7.1],["Emerson Fittipaldi",3.0],["Jochen Mass",9.0],["Mike Hailwood",6.9]],"McLaren 1975":[["Emerson Fittipaldi",3.2],["Jochen Mass",8.6]],"McLaren 1976":[["James Hunt",5.1],["Jochen Mass",6.3]],"McLaren 1977":[["Brett Lunger",9.8],["Gilles Villeneuve",8.6],["James Hunt",6.2],["Jochen Mass",7.6]],"McLaren 1978":[["Brett Lunger",9.5],["Bruno Giacomelli",8.6],["James Hunt",10.8],["Nelson Piquet",13.0],["Patrick Tambay",8.7]],"McLaren 1979":[["John Watson",6.4],["Patrick Tambay",12.9]],"McLaren 1980":[["Alain Prost",8.8],["John Watson",6.8]],"McLaren 1981":[["Andrea de Cesaris",13.5],["John Watson",5.2]],"McLaren 1982":[["John Watson",5.1],["Niki Lauda",5.1]],"McLaren 1983":[["John Watson",6.7],["Niki Lauda",8.0]],"McLaren 1984":[["Alain Prost",3.1],["Niki Lauda",2.8]],"McLaren 1985":[["Alain Prost",2.5],["John Watson",5.6],["Niki Lauda",5.8]],"McLaren 1986":[["Alain Prost",3.0],["Keke Rosberg",3.0]],"McLaren 1987":[["Alain Prost",4.9],["Stefan Johansson",4.9]],"McLaren 1988":[["Alain Prost",1.4],["Ayrton Senna",2.5]],"McLaren 1989":[["Alain Prost",2.4],["Ayrton Senna",5.5]],"McLaren 1990":[["Ayrton Senna",3.6],["Gerhard Berger",5.0]],"McLaren 1991":[["Ayrton Senna",1.6],["Gerhard Berger",4.0]],"McLaren 1992":[["Ayrton Senna",5.2],["Gerhard Berger",3.6]],"McLaren 1993":[["Ayrton Senna",3.2],["Mika Häkkinen",9.8]],"McLaren 1994":[["Martin Brundle",7.1],["Mika Häkkinen",5.6]],"McLaren 1995":[["Mark Blundell",6.7],["Mika Häkkinen",9.0],["Nigel Mansell",7.8]],"McLaren 1996":[["David Coulthard",8.9],["Mika Häkkinen",5.3]],"McLaren 1997":[["David Coulthard",7.6],["Mika Häkkinen",5.7]],"McLaren 1998":[["David Coulthard",3.8],["Mika Häkkinen",2.8]],"McLaren 1999":[["David Coulthard",4.0],["Mika Häkkinen",4.0]],"McLaren 2000":[["David Coulthard",3.6],["Mika Häkkinen",2.2]],"McLaren 2001":[["David Coulthard",2.7],["Mika Häkkinen",5.2]],"McLaren 2002":[["David Coulthard",5.4],["Kimi Räikkönen",5.8]],"McLaren 2003":[["David Coulthard",6.1],["Kimi Räikkönen",4.9]],"McLaren 2004":[["David Coulthard",9.0],["Kimi Räikkönen",5.1]],"McLaren 2005":[["Alexander Wurz",3.0],["Juan Pablo Montoya",5.9],["Kimi Räikkönen",3.2],["Pedro de la Rosa",5.0]],"McLaren 2006":[["Juan Pablo Montoya",8.8],["Kimi Räikkönen",6.8],["Pedro de la Rosa",5.8]],"McLaren 2007":[["Fernando Alonso",3.7],["Lewis Hamilton",3.7]],"McLaren 2008":[["Heikki Kovalainen",6.3],["Lewis Hamilton",5.1]],"McLaren 2009":[["Heikki Kovalainen",10.8],["Lewis Hamilton",8.4]],"McLaren 2010":[["Jenson Button",4.7],["Lewis Hamilton",4.5]],"McLaren 2011":[["Jenson Button",2.7],["Lewis Hamilton",5.0]],"McLaren 2012":[["Jenson Button",6.2],["Lewis Hamilton",6.2]],"McLaren 2013":[["Jenson Button",7.9],["Sergio Pérez",8.5]],"McLaren 2014":[["Jenson Button",6.6],["Kevin Magnussen",8.9]],"McLaren 2015":[["Fernando Alonso",12.8],["Jenson Button",12.8]],"McLaren 2016":[["Fernando Alonso",9.5],["Jenson Button",10.8],["Stoffel Vandoorne",9.1]],"McLaren 2017":[["Fernando Alonso",11.2],["Jenson Button",18.0],["Stoffel Vandoorne",12.8]],"McLaren 2018":[["Fernando Alonso",10.5],["Stoffel Vandoorne",12.5]],"McLaren 2019":[["Carlos Sainz",8.5],["Lando Norris",9.9]],"McLaren 2020":[["Carlos Sainz",8.3],["Lando Norris",7.8]],"McLaren 2021":[["Daniel Ricciardo",8.1],["Lando Norris",7.0]],"McLaren 2022":[["Daniel Ricciardo",12.0],["Lando Norris",8.3]],"McLaren 2023":[["Lando Norris",8.0],["Oscar Piastri",10.2]],"McLaren 2024":[["Lando Norris",4.3],["Oscar Piastri",5.2]],"McLaren-Ford 1968":[["Bruce McLaren",8.0],["Dan Gurney",4.2],["Denny Hulme",3.9]],"McLaren-Ford 1969":[["Bruce McLaren",4.7],["Denny Hulme",6.2],["Jean-Pierre Beltoise",10.5]],"McLaren-Ford 1970":[["Bruce McLaren",2.4],["Dan Gurney",6.0],["Denny Hulme",3.7],["John Surtees",6.0]],"Mercedes 1954":[["Juan Fangio",1.6]],"Mercedes 1955":[["Juan Fangio",1.1],["Stirling Moss",4.3]],"Mercedes 2010":[["Michael Schumacher",8.0],["Nico Rosberg",5.9]],"Mercedes 2011":[["Michael Schumacher",9.1],["Nico Rosberg",7.6]],"Mercedes 2012":[["Michael Schumacher",9.9],["Nico Rosberg",9.3]],"Mercedes 2013":[["Lewis Hamilton",4.8],["Nico Rosberg",4.8]],"Mercedes 2014":[["Lewis Hamilton",1.4],["Nico Rosberg",2.5]],"Mercedes 2015":[["Lewis Hamilton",1.7],["Nico Rosberg",3.1]],"Mercedes 2016":[["Lewis Hamilton",2.9],["Nico Rosberg",3.0]],"Mercedes 2017":[["Lewis Hamilton",2.7],["Valtteri Bottas",2.9]],"Mercedes 2018":[["Lewis Hamilton",2.0],["Valtteri Bottas",3.9]],"Mercedes 2019":[["Lewis Hamilton",2.4],["Valtteri Bottas",3.3]],"Mercedes 2020":[["George Russell",9.0],["Lewis Hamilton",1.9],["Valtteri Bottas",4.4]],"Mercedes 2021":[["Lewis Hamilton",3.4],["Valtteri Bottas",6.9]],"Mercedes 2022":[["George Russell",5.0],["Lewis Hamilton",5.5]],"Mercedes 2023":[["George Russell",6.7],["Lewis Hamilton",5.6]],"Mercedes 2024":[["George Russell",5.6],["Lewis Hamilton",6.5]],"Minardi 1985":[["Pierluigi Martini",14.6]],"Minardi 1986":[["Alessandro Nannini",17.1],["Andrea de Cesaris",10.0]],"Minardi 1988":[["Pierluigi Martini",10.2]],"Minardi 1989":[["Pierluigi Martini",8.2]],"Minardi 1990":[["Gianni Morbidelli",13.7],["Pierluigi Martini",11.6]],"Minardi 1991":[["Gianni Morbidelli",10.0],["Pierluigi Martini",10.3]],"Minardi 1992":[["Christian Fittipaldi",9.1],["Gianni Morbidelli",9.6]],"Minardi 1993":[["Christian Fittipaldi",7.7],["Pierluigi Martini",9.6]],"Minardi 1994":[["Michele Alboreto",10.5],["Pierluigi Martini",10.5]],"Minardi 1995":[["Luca Badoer",11.0],["Pedro Lamy",8.2],["Pierluigi Martini",8.6]],"Minardi 1996":[["Giancarlo Fisichella",13.3],["Pedro Lamy",12.5]],"Minardi 1997":[["Jarno Trulli",11.5],["Ukyo Katayama",13.9]],"Minardi 1998":[["Shinji Nakano",11.2]],"Minardi 1999":[["Luca Badoer",11.2],["Marc Gené",11.8]],"Minardi 2000":[["Marc Gené",12.1]],"Minardi 2001":[["Fernando Alonso",11.7]],"Minardi 2002":[["Mark Webber",10.4]],"Minardi 2003":[["Jos Verstappen",12.7]],"Minardi 2005":[["Christijan Albers",14.8]],"Osella 1981":[["Jean-Pierre Jarier",8.9]],"Osella 1982":[["Jean-Pierre Jarier",13.1]],"Osella 1990":[["Olivier Grouillard",13.5]],"Parnelli 1975":[["Mario Andretti",10.0]],"Penske 1976":[["John Watson",6.6]],"Penske 1977":[["Jean-Pierre Jarier",10.0]],"Porsche 1961":[["Dan Gurney",5.1],["Jo Bonnier",7.3]],"Porsche 1962":[["Dan Gurney",7.0],["Jo Bonnier",7.8]],"Prost 1997":[["Jarno Trulli",8.2],["Olivier Panis",5.3],["Shinji Nakano",10.2]],"Prost 1998":[["Jarno Trulli",11.9],["Olivier Panis",12.0]],"Prost 1999":[["Jarno Trulli",9.6],["Olivier Panis",8.6]],"Prost 2000":[["Jean Alesi",12.7],["Nick Heidfeld",11.8]],"Prost 2001":[["Heinz-Harald Frentzen",10.3],["Jean Alesi",8.4]],"RAM 1984":[["Jonathan Palmer",8.6],["Philippe Alliot",10.8]],"RAM 1985":[["Manfred Winkelhock",12.8],["Philippe Alliot",15.2]],"RB F1 Team 2024":[["Daniel Ricciardo",13.2],["Yuki Tsunoda",12.3]],"Racing Point 2019":[["Lance Stroll",12.1],["Sergio Pérez",10.4]],"Racing Point 2020":[["Lance Stroll",9.7],["Nico Hülkenberg",7.5],["Sergio Pérez",5.6]],"Red Bull 2005":[["Christian Klien",10.0],["David Coulthard",10.2],["Vitantonio Liuzzi",13.4]],"Red Bull 2006":[["Christian Klien",12.2],["David Coulthard",9.1]],"Red Bull 2007":[["David Coulthard",10.6],["Mark Webber",9.1]],"Red Bull 2008":[["David Coulthard",13.0],["Mark Webber",8.7]],"Red Bull 2009":[["Mark Webber",6.6],["Sebastian Vettel",5.3]],"Red Bull 2010":[["Mark Webber",5.2],["Sebastian Vettel",4.1]],"Red Bull 2011":[["Mark Webber",3.7],["Sebastian Vettel",1.5]],"Red Bull 2012":[["Mark Webber",5.3],["Sebastian Vettel",3.0]],"Red Bull 2013":[["Mark Webber",4.5],["Sebastian Vettel",1.6]],"Red Bull 2014":[["Daniel Ricciardo",3.6],["Sebastian Vettel",4.9]],"Red Bull 2015":[["Daniel Ricciardo",8.0],["Daniil Kvyat",7.8]],"Red Bull 2016":[["Daniel Ricciardo",4.1],["Daniil Kvyat",7.6],["Max Verstappen",4.8]],"Red Bull 2017":[["Daniel Ricciardo",4.5],["Max Verstappen",7.1]],"Red Bull 2018":[["Daniel Ricciardo",4.9],["Max Verstappen",4.2]],"Red Bull 2019":[["Alexander Albon",6.2],["Max Verstappen",4.4],["Pierre Gasly",7.7]],"Red Bull 2020":[["Alexander Albon",7.4],["Max Verstappen",4.8]],"Red Bull 2021":[["Max Verstappen",4.1],["Sergio Pérez",7.2]],"Red Bull 2022":[["Max Verstappen",2.0],["Sergio Pérez",4.1]],"Red Bull 2023":[["Max Verstappen",1.3],["Sergio Pérez",5.9]],"Red Bull 2024":[["Max Verstappen",3.0],["Sergio Pérez",9.4]],"Renault 1979":[["René Arnoux",8.8]],"Renault 1980":[["René Arnoux",5.3]],"Renault 1981":[["Alain Prost",7.4],["René Arnoux",10.1]],"Renault 1982":[["Alain Prost",5.2],["René Arnoux",10.4]],"Renault 1983":[["Alain Prost",4.0],["Eddie Cheever",3.6]],"Renault 1984":[["Derek Warwick",8.4],["Patrick Tambay",9.2]],"Renault 1985":[["Derek Warwick",7.3],["Patrick Tambay",9.5]],"Renault 2002":[["Jarno Trulli",7.7],["Jenson Button",8.3]],"Renault 2003":[["Fernando Alonso",4.3],["Jarno Trulli",8.0]],"Renault 2004":[["Fernando Alonso",5.9],["Jacques Villeneuve",10.3],["Jarno Trulli",6.5]],"Renault 2005":[["Fernando Alonso",2.4],["Giancarlo Fisichella",7.5]],"Renault 2006":[["Fernando Alonso",1.8],["Giancarlo Fisichella",5.0]],"Renault 2007":[["Giancarlo Fisichella",8.3],["Heikki Kovalainen",7.4]],"Renault 2008":[["Fernando Alonso",6.9],["Nelson Piquet Jr.",12.2]],"Renault 2009":[["Fernando Alonso",8.9],["Nelson Piquet Jr.",14.1],["Romain Grosjean",15.8]],"Renault 2010":[["Robert Kubica",5.1],["Vitaly Petrov",10.8]],"Renault 2011":[["Bruno Senna",11.6],["Nick Heidfeld",9.5],["Vitaly Petrov",10.4]],"Renault 2016":[["Jolyon Palmer",14.0],["Kevin Magnussen",12.8]],"Renault 2017":[["Carlos Sainz",9.0],["Jolyon Palmer",12.5],["Nico Hülkenberg",10.5]],"Renault 2018":[["Carlos Sainz",9.8],["Nico Hülkenberg",10.6]],"Renault 2019":[["Daniel Ricciardo",11.1],["Nico Hülkenberg",10.6]],"Renault 2020":[["Daniel Ricciardo",6.8],["Esteban Ocon",8.4]],"Sauber 1993":[["Jyrki Järvilehto",10.2],["Karl Wendlinger",8.8]],"Sauber 1994":[["Andrea de Cesaris",13.4],["Heinz-Harald Frentzen",8.3],["Jyrki Järvilehto",7.8],["Karl Wendlinger",6.1]],"Sauber 1995":[["Heinz-Harald Frentzen",6.1],["Karl Wendlinger",12.7]],"Sauber 1996":[["Heinz-Harald Frentzen",10.0],["Johnny Herbert",10.1]],"Sauber 1997":[["Gianni Morbidelli",9.6],["Johnny Herbert",8.4],["Nicola Larini",8.8]],"Sauber 1998":[["Jean Alesi",8.2],["Johnny Herbert",11.4]],"Sauber 1999":[["Jean Alesi",9.9],["Pedro Diniz",13.3]],"Sauber 2000":[["Mika Salo",7.8],["Pedro Diniz",11.3]],"Sauber 2001":[["Kimi Räikkönen",7.7],["Nick Heidfeld",9.8]],"Sauber 2002":[["Felipe Massa",10.3],["Heinz-Harald Frentzen",13.0],["Nick Heidfeld",8.6]],"Sauber 2003":[["Heinz-Harald Frentzen",10.5],["Nick Heidfeld",9.9]],"Sauber 2004":[["Felipe Massa",9.9],["Giancarlo Fisichella",8.8]],"Sauber 2005":[["Felipe Massa",9.5],["Jacques Villeneuve",11.1]],"Sauber 2010":[["Kamui Kobayashi",10.7],["Nick Heidfeld",10.6],["Pedro de la Rosa",11.6]],"Sauber 2011":[["Kamui Kobayashi",9.6],["Pedro de la Rosa",10.1],["Sergio Pérez",10.4]],"Sauber 2012":[["Kamui Kobayashi",9.9],["Sergio Pérez",10.5]],"Sauber 2013":[["Esteban Gutiérrez",12.6],["Nico Hülkenberg",9.3]],"Sauber 2014":[["Adrian Sutil",14.9],["Esteban Gutiérrez",14.9]],"Sauber 2015":[["Felipe Nasr",10.9],["Marcus Ericsson",13.0]],"Sauber 2016":[["Felipe Nasr",14.3],["Marcus Ericsson",14.1]],"Sauber 2017":[["Antonio Giovinazzi",15.5],["Marcus Ericsson",14.9],["Pascal Wehrlein",14.8]],"Sauber 2018":[["Charles Leclerc",11.3],["Marcus Ericsson",12.6]],"Sauber 2024":[["Guanyu Zhou",15.3],["Valtteri Bottas",15.7]],"Shadow 1973":[["Graham Hill",10.3],["Jackie Oliver",11.8]],"Shadow 1974":[["Jean-Pierre Jarier",8.4],["Peter Revson",19.2],["Tom Pryce",12.3]],"Shadow 1976":[["Jean-Pierre Jarier",9.5],["Tom Pryce",5.9]],"Shadow 1977":[["Alan Jones",8.5],["Jackie Oliver",7.6],["Jean-Pierre Jarier",7.1],["Riccardo Patrese",9.9],["Tom Pryce",18.3]],"Shadow 1978":[["Clay Regazzoni",8.7],["Hans-Joachim Stuck",13.9]],"Shadow 1979":[["Elio de Angelis",10.3]],"Shadow-Ford 1975":[["Jean-Pierre Jarier",11.7],["Tom Pryce",9.1]],"Spyker 2007":[["Adrian Sutil",15.2],["Christijan Albers",14.4]],"Spyker MF1 2006":[["Christijan Albers",14.0],["Tiago Monteiro",15.5]],"Stewart 1998":[["Jos Verstappen",11.7],["Rubens Barrichello",10.7]],"Stewart 1999":[["Johnny Herbert",7.1],["Rubens Barrichello",5.3]],"Super Aguri 2006":[["Takuma Sato",13.7]],"Super Aguri 2007":[["Takuma Sato",12.8]],"Surtees 1971":[["John Surtees",7.7],["Mike Hailwood",7.0],["Rolf Stommelen",9.4]],"Surtees 1972":[["Mike Hailwood",6.9]],"Surtees 1973":[["Carlos Pace",8.8],["Jochen Mass",10.5],["Mike Hailwood",11.8]],"Surtees 1974":[["Carlos Pace",10.3],["Jochen Mass",12.5]],"Surtees 1975":[["John Watson",10.1]],"Surtees 1976":[["Alan Jones",8.8],["Brett Lunger",11.4],["Henri Pescarolo",10.9]],"Surtees 1977":[["Vittorio Brambilla",10.8]],"Surtees 1978":[["Rupert Keegan",15.9],["Vittorio Brambilla",11.9]],"Talbot-Lago 1950":[["Harry Schell",8.8],["Louis Rosier",6.0]],"Talbot-Lago 1951":[["Louis Rosier",7.7]],"Team Lotus 1959":[["Graham Hill",11.8],["Innes Ireland",5.3]],"Team Lotus 1960":[["Innes Ireland",6.6],["Jim Clark",8.1],["John Surtees",10.9],["Stirling Moss",6.4]],"Team Lotus 1970":[["Emerson Fittipaldi",6.1],["Graham Hill",6.4],["Jochen Rindt",4.2]],"Team Lotus 1972":[["Emerson Fittipaldi",2.3]],"Team Lotus 1973":[["Emerson Fittipaldi",3.5],["Ronnie Peterson",3.6]],"Team Lotus 1974":[["Jacky Ickx",6.4],["Ronnie Peterson",5.8]],"Team Lotus 1975":[["Jacky Ickx",7.8],["Ronnie Peterson",7.0]],"Team Lotus 1976":[["Mario Andretti",7.3],["Ronnie Peterson",17.3]],"Team Lotus 1977":[["Mario Andretti",6.9]],"Team Lotus 1978":[["Hector Rebaque",9.9],["Mario Andretti",4.8],["Ronnie Peterson",4.7]],"Team Lotus 1979":[["Carlos Reutemann",7.0],["Hector Rebaque",8.3],["Mario Andretti",3.6]],"Team Lotus 1980":[["Elio de Angelis",9.4],["Mario Andretti",11.0]],"Team Lotus 1981":[["Elio de Angelis",6.0],["Nigel Mansell",7.9]],"Team Lotus 1982":[["Elio de Angelis",5.2],["Nigel Mansell",8.4]],"Team Lotus 1983":[["Elio de Angelis",9.9],["Nigel Mansell",8.4]],"Team Lotus 1984":[["Elio de Angelis",3.5],["Nigel Mansell",9.2]],"Team Lotus 1985":[["Ayrton Senna",5.3],["Elio de Angelis",3.6]],"Team Lotus 1986":[["Ayrton Senna",3.6]],"Team Lotus 1987":[["Ayrton Senna",3.6],["Satoru Nakajima",8.9]],"Team Lotus 1988":[["Nelson Piquet",7.1],["Satoru Nakajima",9.1]],"Team Lotus 1989":[["Nelson Piquet",8.1],["Satoru Nakajima",10.3]],"Team Lotus 1990":[["Derek Warwick",6.5]],"Team Lotus 1991":[["Johnny Herbert",7.5],["Mika Häkkinen",10.8]],"Team Lotus 1992":[["Johnny Herbert",12.1],["Mika Häkkinen",5.7]],"Team Lotus 1993":[["Alessandro Zanardi",9.6],["Johnny Herbert",9.1],["Pedro Lamy",14.8]],"Team Lotus 1994":[["Alessandro Zanardi",12.8],["Johnny Herbert",8.5],["Mika Salo",7.8],["Pedro Lamy",10.4],["Éric Bernard",13.9]],"Theodore 1981":[["Marc Surer",8.3],["Patrick Tambay",8.1]],"Toleman 1983":[["Bruno Giacomelli",8.9],["Derek Warwick",7.9]],"Toleman 1984":[["Ayrton Senna",8.2],["Stefan Johansson",5.8]],"Toro Rosso 2006":[["Scott Speed",11.9],["Vitantonio Liuzzi",12.2]],"Toro Rosso 2007":[["Scott Speed",15.2],["Sebastian Vettel",13.8],["Vitantonio Liuzzi",13.9]],"Toro Rosso 2008":[["Sebastian Vettel",9.5],["Sébastien Bourdais",14.1]],"Toro Rosso 2009":[["Jaime Alguersuari",16.8],["Sébastien Bourdais",13.2],["Sébastien Buemi",13.7]],"Toro Rosso 2010":[["Jaime Alguersuari",9.9],["Sébastien Buemi",11.8]],"Toro Rosso 2011":[["Jaime Alguersuari",10.9],["Sébastien Buemi",10.0]],"Toro Rosso 2012":[["Daniel Ricciardo",10.2],["Jean-Éric Vergne",11.2]],"Toro Rosso 2013":[["Daniel Ricciardo",11.6],["Jean-Éric Vergne",11.8]],"Toro Rosso 2014":[["Daniil Kvyat",11.0],["Jean-Éric Vergne",10.0]],"Toro Rosso 2015":[["Carlos Sainz",10.4],["Max Verstappen",10.2]],"Toro Rosso 2016":[["Carlos Sainz",9.9],["Daniil Kvyat",12.3],["Max Verstappen",7.3]],"Toro Rosso 2017":[["Carlos Sainz",11.1],["Daniil Kvyat",12.3],["Pierre Gasly",13.6]],"Toro Rosso 2018":[["Pierre Gasly",12.1]],"Toro Rosso 2019":[["Alexander Albon",11.7],["Daniil Kvyat",11.5],["Pierre Gasly",9.8]],"Toyota 2002":[["Mika Salo",9.2]],"Toyota 2003":[["Cristiano da Matta",9.9],["Olivier Panis",11.7]],"Toyota 2004":[["Cristiano da Matta",12.8],["Jarno Trulli",11.5],["Olivier Panis",12.3],["Ricardo Zonta",12.0]],"Toyota 2005":[["Jarno Trulli",8.5],["Ralf Schumacher",7.4]],"Toyota 2006":[["Jarno Trulli",8.7],["Ralf Schumacher",8.5]],"Toyota 2007":[["Jarno Trulli",10.5],["Ralf Schumacher",11.8]],"Toyota 2008":[["Jarno Trulli",8.7],["Timo Glock",9.0]],"Toyota 2009":[["Jarno Trulli",10.2],["Kamui Kobayashi",8.0],["Timo Glock",7.9]],"Tyrrell 1971":[["François Cevert",7.5],["Jackie Stewart",2.3]],"Tyrrell 1972":[["François Cevert",5.8],["Jackie Stewart",3.7],["Patrick Depailler",4.8]],"Tyrrell 1973":[["Chris Amon",7.8],["François Cevert",5.6],["Jackie Stewart",2.7]],"Tyrrell 1974":[["Jody Scheckter",3.6],["Patrick Depailler",6.7]],"Tyrrell 1975":[["Jody Scheckter",5.9],["Patrick Depailler",7.9]],"Tyrrell 1976":[["Jody Scheckter",3.0],["Patrick Depailler",5.3]],"Tyrrell 1977":[["Patrick Depailler",7.1],["Ronnie Peterson",9.9]],"Tyrrell 1978":[["Didier Pironi",9.9],["Patrick Depailler",6.5]],"Tyrrell 1979":[["Derek Daly",7.2],["Didier Pironi",7.3],["Jean-Pierre Jarier",6.8]],"Tyrrell 1980":[["Derek Daly",11.3],["Jean-Pierre Jarier",10.3]],"Tyrrell 1981":[["Eddie Cheever",8.3],["Michele Alboreto",11.7]],"Tyrrell 1982":[["Michele Alboreto",5.7]],"Tyrrell 1983":[["Michele Alboreto",10.0]],"Tyrrell 1985":[["Ivan Capelli",8.3],["Martin Brundle",8.0],["Philippe Streiff",10.5],["Stefan Johansson",5.8]],"Tyrrell 1986":[["Martin Brundle",6.7],["Philippe Streiff",7.6]],"Tyrrell 1987":[["Jonathan Palmer",8.2],["Philippe Streiff",9.7]],"Tyrrell 1988":[["Jonathan Palmer",6.9]],"Tyrrell 1989":[["Jean Alesi",6.8],["Johnny Herbert",20.0],["Jonathan Palmer",8.1],["Michele Alboreto",4.8]],"Tyrrell 1990":[["Jean Alesi",8.9],["Satoru Nakajima",10.7]],"Tyrrell 1991":[["Satoru Nakajima",12.5],["Stefano Modena",7.1]],"Tyrrell 1992":[["Andrea de Cesaris",6.7],["Olivier Grouillard",13.2]],"Tyrrell 1993":[["Andrea de Cesaris",12.2],["Ukyo Katayama",13.9]],"Tyrrell 1994":[["Mark Blundell",9.4],["Ukyo Katayama",10.7]],"Tyrrell 1995":[["Mika Salo",7.6],["Ukyo Katayama",13.5]],"Tyrrell 1996":[["Mika Salo",8.7],["Ukyo Katayama",12.0]],"Tyrrell 1997":[["Jos Verstappen",12.2],["Mika Salo",9.3]],"Vanwall 1957":[["Stirling Moss",5.4],["Tony Brooks",4.7]],"Vanwall 1958":[["Stirling Moss",1.2],["Tony Brooks",4.9]],"Virgin 2010":[["Timo Glock",15.2]],"Virgin 2011":[["Timo Glock",15.5]],"Williams 1978":[["Alan Jones",7.4]],"Williams 1979":[["Alan Jones",3.1],["Clay Regazzoni",7.7]],"Williams 1980":[["Alan Jones",3.1],["Carlos Reutemann",2.7],["Rupert Keegan",9.7]],"Williams 1981":[["Alan Jones",6.4],["Carlos Reutemann",4.6]],"Williams 1982":[["Carlos Reutemann",8.2],["Derek Daly",8.3],["Keke Rosberg",3.7],["Mario Andretti",15.4]],"Williams 1983":[["Jacques Laffite",6.5],["Jonathan Palmer",10.1],["Keke Rosberg",5.9]],"Williams 1984":[["Jacques Laffite",6.4],["Keke Rosberg",5.7]],"Williams 1985":[["Keke Rosberg",4.2],["Nigel Mansell",4.6]],"Williams 1986":[["Nelson Piquet",3.0],["Nigel Mansell",3.5]],"Williams 1987":[["Nelson Piquet",1.8],["Nigel Mansell",4.5]],"Williams 1988":[["Martin Brundle",5.6],["Nigel Mansell",10.3],["Riccardo Patrese",6.6]],"Williams 1989":[["Riccardo Patrese",4.4],["Thierry Boutsen",4.9]],"Williams 1990":[["Riccardo Patrese",4.4],["Thierry Boutsen",4.5]],"Williams 1991":[["Nigel Mansell",4.2],["Riccardo Patrese",4.7]],"Williams 1992":[["Nigel Mansell",3.4],["Riccardo Patrese",4.5]],"Williams 1993":[["Alain Prost",2.9],["Damon Hill",3.1]],"Williams 1994":[["Ayrton Senna",15.2],["Damon Hill",3.9],["David Coulthard",5.0],["Nigel Mansell",6.6]],"Williams 1995":[["Damon Hill",5.8],["David Coulthard",6.3]],"Williams 1996":[["Damon Hill",3.6],["Jacques Villeneuve",3.5]],"Williams 1997":[["Heinz-Harald Frentzen",6.3],["Jacques Villeneuve",5.6]],"Williams 1998":[["Heinz-Harald Frentzen",8.0],["Jacques Villeneuve",6.9]],"Williams 1999":[["Alessandro Zanardi",10.4],["Ralf Schumacher",6.2]],"Williams 2000":[["Jenson Button",6.7],["Ralf Schumacher",7.3]],"Williams 2001":[["Juan Pablo Montoya",8.3],["Ralf Schumacher",6.0]],"Williams 2002":[["Juan Pablo Montoya",4.7],["Ralf Schumacher",5.4]],"Williams 2003":[["Juan Pablo Montoya",4.4],["Marc Gené",5.0],["Ralf Schumacher",6.8]],"Williams 2004":[["Juan Pablo Montoya",5.4],["Marc Gené",11.0],["Ralf Schumacher",8.5]],"Williams 2005":[["Mark Webber",9.6],["Nick Heidfeld",8.6]],"Williams 2006":[["Mark Webber",12.3],["Nico Rosberg",12.5]],"Williams 2007":[["Alexander Wurz",11.1],["Kazuki Nakajima",9.1],["Nico Rosberg",8.6]],"Williams 2008":[["Kazuki Nakajima",12.5],["Nico Rosberg",10.6]],"Williams 2009":[["Kazuki Nakajima",13.0],["Nico Rosberg",7.8]],"Williams 2010":[["Nico Hülkenberg",11.4],["Rubens Barrichello",9.0]],"Williams 2011":[["Pastor Maldonado",12.2],["Rubens Barrichello",11.1]],"Williams 2012":[["Bruno Senna",10.5],["Pastor Maldonado",10.9]],"Williams 2013":[["Pastor Maldonado",13.1],["Valtteri Bottas",12.9]],"Williams 2014":[["Felipe Massa",8.8],["Valtteri Bottas",5.3]],"Williams 2015":[["Felipe Massa",7.3],["Valtteri Bottas",6.6]],"Williams 2016":[["Felipe Massa",9.1],["Valtteri Bottas",7.8]],"Williams 2017":[["Felipe Massa",9.9],["Lance Stroll",11.8]],"Williams 2018":[["Lance Stroll",14.0]],"Williams 2019":[["George Russell",15.8],["Robert Kubica",17.0]],"Williams 2020":[["George Russell",15.6],["Nicholas Latifi",15.6]],"Williams 2021":[["George Russell",13.1],["Nicholas Latifi",15.2]],"Williams 2022":[["Alexander Albon",13.4],["Nicholas Latifi",16.1]],"Williams 2023":[["Alexander Albon",12.1],["Logan Sargeant",15.4]],"Williams 2024":[["Alexander Albon",13.6],["Logan Sargeant",17.1]],"Wolf 1976":[["Chris Amon",20.0],["Jacky Ickx",8.4]],"Wolf 1977":[["Jody Scheckter",5.6]],"Wolf 1978":[["Jody Scheckter",8.2],["Keke Rosberg",10.8]],"Zakspeed 1986":[["Jonathan Palmer",9.8]]},"sigma_places":4.31,"r2":0.398}}};
+
+// ---------- Outils ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const fr = (x, d = 0) => x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const signe = (x, d = 1) => (x >= 0 ? "+" : "−") + fr(Math.abs(x), d);
+const clip = (x, a, b) => Math.min(b, Math.max(a, x));
+const versPosition = s => 1 + (1 - clip(s, 0, 1)) * 19;
+const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Courbes de Carbon Motion, résolues en JS pour les compteurs
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => { let t = x; for (let i = 0; i < 6; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; } return Y(clip(t, 0, 1)); };
+}
+const EXPRESSIF = bezier(0.4, 0.14, 0.3, 1);       // standard expressive
+const ENTREE = bezier(0, 0, 0.3, 1);               // entrance expressive
+
+/** Anime un nombre de `de` à `a` dans l'élément (durée Carbon slow-02 par défaut). */
+function compteur(el, de, a, { duree = 700, format = x => fr(x), courbe = EXPRESSIF, delai = 0 } = {}) {
+  if (el._raf) cancelAnimationFrame(el._raf);
+  if (reduit) { el.textContent = format(a); return; }
+  const t0 = performance.now() + delai;
+  const pas = now => {
+    const p = clip((now - t0) / duree, 0, 1);
+    el.textContent = format(de + (a - de) * courbe(p));
+    if (p < 1) el._raf = requestAnimationFrame(pas);
+  };
+  el._raf = requestAnimationFrame(pas);
+}
+const valeurDe = el => parseFloat((el.textContent || "0").replace(/\s/g, "").replace("−", "-").replace(",", ".")) || 0;
+
+// Infobulle partagée (survol des marques des graphiques)
+const tip = $("#tooltip");
+document.addEventListener("mousemove", e => {
+  const cible = e.target.closest("[data-tip]");
+  if (!cible) { tip.classList.remove("is-on"); return; }
+  tip.textContent = cible.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY + 16) + "px";
+  tip.classList.add("is-on");
+});
+
+// ---------- Navigation ----------
+const etapes = $$(".step");
+const quandEntree = {};       // index d'étape -> fonction appelée à chaque entrée
+let courante = -1;
+
+function aller(i) {
+  i = clip(i, 0, etapes.length - 1);
+  if (i === courante) return;
+  etapes.forEach((s, k) => s.classList.toggle("is-active", k === i));
+  $$(".anim", etapes[i]).forEach(el => el.classList.remove("is-in"));
+  requestAnimationFrame(() => requestAnimationFrame(() => $$(".anim", etapes[i]).forEach(el => el.classList.add("is-in"))));
+  $$(".shell__item").forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  $("#progress").style.width = ((i + 1) / etapes.length * 100) + "%";
+  courante = i;
+  history.replaceState(null, "", "#" + (i + 1));
+  window.scrollTo({ top: 0, behavior: reduit ? "auto" : "smooth" });
+  if (quandEntree[i]) quandEntree[i]();
+}
+$("#nav").innerHTML = etapes.map((s, i) => `<button class="shell__item" data-aller="${i}">${i + 1}. ${s.dataset.titre}</button>`).join("");
+document.addEventListener("click", e => { const b = e.target.closest("[data-aller]"); if (b) aller(+b.dataset.aller); });
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, select, textarea")) return;
+  if (e.key === "ArrowRight") aller(courante + 1);
+  if (e.key === "ArrowLeft") aller(courante - 1);
+});
+
+/** Remplit un sélecteur de type « content switcher ». */
+function switcher(el, options, actif, auChoix) {
+  el.innerHTML = options.map(([v, t]) => `<button aria-pressed="${v === actif}" data-v="${v}">${t}</button>`).join("");
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    $$("button", el).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    auChoix(b.dataset.v);
+  });
+}
+const OPTIONS_PERIODES = Object.entries(DATA.periodes).map(([k, p]) => [k, p.nom]);
+
+// ---------- 1. Accueil ----------
+const STATS = [["saisons", "Saisons"], ["grands_prix", "Grands Prix"], ["resultats", "Résultats de course"], ["pilotes", "Pilotes"]];
+$("#stats").innerHTML = STATS.map(([k, t], i) =>
+  `<div class="tile anim" style="--delay:${180 + i * 60}ms"><div class="label">${t}</div><div class="value" data-stat="${k}">0</div></div>`).join("");
+quandEntree[0] = () => $$("[data-stat]").forEach((el, i) => compteur(el, 0, DATA.stats[el.dataset.stat], { duree: 1200, delai: 200 + i * 60, courbe: ENTREE }));
+
+// ---------- 2. Sondage ----------
+const sondage = $("#sondage"), sondageVal = $("#sondage-val");
+const majCurseur = () => { sondageVal.textContent = sondage.value; sondage.style.setProperty("--fill", sondage.value + "%"); };
+sondage.addEventListener("input", majCurseur); majCurseur();
+
+$("#sondage-go").addEventListener("click", () => {
+  const estimation = +sondage.value;
+  const dec = DATA.decomposition, tout = dec.at(-1), reel = tout.relative * 100;
+  $("#sondage-reveal").classList.add("is-open");
+  $("#sondage-go").hidden = true; $("#sondage-reset").hidden = false; sondage.disabled = true;
+  compteur($("#sondage-hero"), 0, reel, { duree: 1200 });
+  const ecart = Math.abs(estimation - reel);
+  $("#sondage-texte").innerHTML = `Votre estimation : <strong>${estimation} %</strong>, à ${fr(ecart)} points du modèle. `
+    + `${ecart <= 5 ? "Excellent !" : ecart <= 15 ? "Pas loin." : "Le modèle vous surprend."} Le pilote compte pour <strong>${fr(100 - reel)} %</strong>.`;
+  const box = $("#sondage-bars");
+  box.innerHTML = dec.map((d, i) => `
+    <div style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin:${i === dec.length - 1 ? 22 : 10}px 0 0">
+      <div class="helper" style="text-align:right;color:#161616">${d.epoque}</div>
+      <div style="position:relative">
+        <div class="stack">
+          <div style="background:var(--voiture);--delay:${i * 80}ms" data-w="${d.relative * 100}" data-tip="${d.epoque} : voiture ${fr(d.relative * 100)} %">Voiture ${fr(d.relative * 100)} %</div>
+          <div style="background:var(--pilote);--delay:${i * 80 + 120}ms" data-w="${100 - d.relative * 100}" data-tip="${d.epoque} : pilote ${fr(100 - d.relative * 100)} %">${fr(100 - d.relative * 100)} %</div>
+        </div>
+        ${i === 0 ? `<div class="guess-line" id="guess-line"><span class="guess-tag">Vous : ${estimation} %</span></div>` : ""}
+      </div>
+    </div>`).join("");
+  // la ligne pointillée couvre toutes les barres
+  const ligne = $("#guess-line"); ligne.style.bottom = `-${(dec.length - 1) * 46 + 20}px`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$(".stack > div", box).forEach(el => el.style.width = el.dataset.w + "%");
+    ligne.style.left = estimation + "%";
+  }));
+});
+$("#sondage-reset").addEventListener("click", () => {
+  $("#sondage-reveal").classList.remove("is-open");
+  $("#sondage-go").hidden = false; $("#sondage-reset").hidden = true; sondage.disabled = false;
+});
+
+// ---------- 3. Le hasard recule ----------
+function dessinerFiabilite() {
+  const f = DATA.fiabilite, W = 760, H = 380, g = 48, d = 32, h0 = 24, b = 40;
+  const x = i => g + i * (W - g - d - 90) / (f.length - 1), y = v => h0 + (100 - v) / 100 * (H - h0 - b);
+  const series = [["arrive", "Arrivés", "var(--voiture)"], ["mecanique", "Pannes mécaniques", "var(--pilote)"]];
+  const grille = [0, 25, 50, 75, 100].map(v => `<line x1="${g}" x2="${W - d - 90}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 10}" y="${y(v) + 4}" text-anchor="end">${v} %</text>`).join("");
+  const axeX = f.map((r, i) => `<text x="${x(i)}" y="${H - 14}" text-anchor="middle">${r.decennie}s</text>`).join("");
+  const lignes = series.map(([k, nom, c], si) => {
+    const pts = f.map((r, i) => `${x(i)},${y(r[k])}`).join(" ");
+    const dernier = f.at(-1);
+    return `<polyline class="line" points="${pts}" stroke="${c}" data-serie="${si}"/>
+      ${f.map((r, i) => `<circle class="pt" cx="${x(i)}" cy="${y(r[k])}" r="5" fill="${c}" stroke="#fff" stroke-width="2"
+         style="opacity:0;transition:opacity 240ms cubic-bezier(0,0,.3,1) ${400 + i * 60}ms, r 110ms" data-tip="${nom}, années ${r.decennie} : ${fr(r[k], 1)} % des départs"/>`).join("")}
+      <text x="${x(f.length - 1) + 12}" y="${y(dernier[k]) + 4}" fill="#161616" font-size="13">${nom} ${fr(dernier[k])} %</text>`;
+  }).join("");
+  $("#chart-fiab").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Part des départs terminés et des pannes mécaniques par décennie">
+    <g class="axis">${grille}${axeX}</g>${lignes}</svg>`;
+}
+quandEntree[2] = () => {
+  dessinerFiabilite();
+  const f = DATA.fiabilite;
+  compteur($("#meca-debut"), 0, f[0].mecanique, { duree: 1200, delai: 200 });
+  compteur($("#meca-fin"), 0, f.at(-1).mecanique, { duree: 1200, delai: 260 });
+  // Tracé progressif des lignes (stroke-dashoffset), puis apparition des points
+  $$("#chart-fiab polyline").forEach((l, i) => {
+    const L = l.getTotalLength();
+    l.style.strokeDasharray = L; l.style.strokeDashoffset = L;
+    l.getBoundingClientRect();
+    l.style.transition = `stroke-dashoffset 1400ms cubic-bezier(0.4, 0.14, 0.3, 1) ${300 + i * 200}ms`;
+    l.style.strokeDashoffset = 0;
+  });
+  requestAnimationFrame(() => $$("#chart-fiab .pt").forEach(p => p.style.opacity = 1));
+};
+
+// ---------- 4. Qui est le meilleur ? ----------
+let periodeClassement = "hybride", prono = null;
+function preparerClassement() {
+  const c = DATA.periodes[periodeClassement].classement;
+  const candidats = c.slice(0, 12).map(r => r.pilote).sort((a, b) => a.localeCompare(b, "fr"));
+  prono = null;
+  $("#chips").innerHTML = candidats.map(p => `<button class="chip" aria-pressed="false" data-p="${p}">${p}</button>`).join("");
+  $("#classement-reveal").classList.remove("is-open");
+}
+$("#chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  prono = b.dataset.p;
+  $$(".chip").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+switcher($("#classement-periode"), OPTIONS_PERIODES, periodeClassement, v => { periodeClassement = v; preparerClassement(); });
+preparerClassement();
+
+const ICONE_OK = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#24a148"/><path d="m6.8 10.6-2.4-2.4.8-.8 1.6 1.6 3.8-3.8.8.8z" fill="#fff"/></svg>`;
+const ICONE_INFO = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#0043ce"/><path d="M7.4 7h1.2v4.5H7.4zM8 4.3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z" fill="#fff"/></svg>`;
+
+$("#classement-go").addEventListener("click", () => {
+  const c = DATA.periodes[periodeClassement].classement.slice(0, 15);
+  const premier = c[0].pilote;
+  const notif = $("#classement-notif");
+  if (prono) {
+    const rang = DATA.periodes[periodeClassement].classement.findIndex(r => r.pilote === prono) + 1;
+    const bon = prono === premier;
+    notif.innerHTML = `<div class="notif notif--${bon ? "success" : "info"}">${bon ? ICONE_OK : ICONE_INFO}<div>
+      <strong>${bon ? "Bien vu !" : "Raté."}</strong> ${prono} est ${rang === 1 ? "1er" : rang + "e"}
+      (${signe(c.find(r => r.pilote === prono)?.places ?? DATA.periodes[periodeClassement].classement[rang - 1].places)} places).
+      ${bon ? "" : `Le n°1 est ${premier}.`}</div></div>`;
+  } else notif.innerHTML = "";
+  const max = Math.max(...c.map(r => r.places));
+  const box = $("#classement-bars");
+  box.innerHTML = `<div class="bars">${c.map((r, i) => {
+    const couleur = r.titres > 0 ? "var(--voiture)" : "var(--pilote)";
+    const titre = r.titres > 0 ? ` · ${r.titres} titre${r.titres > 1 ? "s" : ""}` : "";
+    return `<div class="bars__label${r.pilote === prono ? " bars__row--guess" : ""}">${i + 1}. ${r.pilote} <small>${r.periode}</small></div>
+      <div class="bars__track${r.pilote === prono ? " bars__row--guess" : ""}">
+        <div class="bars__fill" style="background:${couleur};--delay:${i * 30}ms" data-w="${r.places / max * 82}"
+          data-tip="${r.pilote} (${r.periode}) : ${signe(r.places)} places, ${r.courses} courses${titre}"></div>
+        <span class="bars__value" style="--delay:${i * 30}ms"><span data-places="${r.places}">+0,0</span>${titre}</span>
+      </div>`;
+  }).join("")}</div>`;
+  $("#classement-reveal").classList.add("is-open");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $(".bars", box).classList.add("is-in");
+    $$(".bars__fill", box).forEach(el => el.style.width = el.dataset.w + "%");
+    $$("[data-places]", box).forEach((el, i) => compteur(el, 0, +el.dataset.places, { duree: 900, delai: i * 30 + 200, format: x => signe(x) }));
+  }));
+});
+
+// ---------- 5. Et si… ? ----------
+let periodeEtsi = "hybride";
+const selPilote = $("#etsi-pilote"), selSaison = $("#etsi-saison"), selEcurie = $("#etsi-ecurie");
+const SCENARIOS = [["Max Verstappen", "Williams 2024"], ["Fernando Alonso", "Red Bull 2023"], ["Lewis Hamilton", "Haas F1 Team 2024"],
+  ["Lando Norris", "Mercedes 2016"], ["Charles Leclerc", "Mercedes 2020"], ["Max Verstappen", "Sauber 2023"],
+  ["George Russell", "Red Bull 2023"], ["Fernando Alonso", "Mercedes 2015"], ["Sebastian Vettel", "Mercedes 2019"],
+  ["Lewis Hamilton", "Williams 2019"]];
+
+function options(sel, valeurs, choisie) {
+  sel.innerHTML = valeurs.map(v => `<option${v === choisie ? " selected" : ""}>${v}</option>`).join("");
+}
+function voituresDe(p) { return Object.keys(DATA.periodes[p].voitures); }
+function preparerEtsi(pilote, voiture) {
+  const P = DATA.periodes[periodeEtsi];
+  const pilotes = Object.keys(P.pilotes).sort((a, b) => a.localeCompare(b, "fr"));
+  const voitures = voituresDe(periodeEtsi);
+  const saisons = [...new Set(voitures.map(v => +v.slice(-4)))].sort((a, b) => b - a);
+  pilote = pilotes.includes(pilote) ? pilote : (pilotes.includes("Max Verstappen") ? "Max Verstappen" : pilotes[0]);
+  if (!voitures.includes(voiture)) voiture = voitures.includes("Williams 2024") ? "Williams 2024" : voitures[0];
+  options(selPilote, pilotes, pilote);
+  options(selSaison, saisons.map(String), voiture.slice(-4));
+  majEcuries(voiture.slice(0, -5));
+  calculer();
+}
+function majEcuries(choisie) {
+  const s = selSaison.value;
+  const ecuries = voituresDe(periodeEtsi).filter(v => v.endsWith(" " + s)).map(v => v.slice(0, -5)).sort((a, b) => a.localeCompare(b, "fr"));
+  options(selEcurie, ecuries, ecuries.includes(choisie) ? choisie : (ecuries.includes("Williams") ? "Williams" : ecuries[0]));
+}
+function calculer() {
+  const P = DATA.periodes[periodeEtsi];
+  const pilote = selPilote.value, voiture = `${selEcurie.value} ${selSaison.value}`;
+  const a = P.pilotes[pilote], g = P.voitures[voiture];
+  if (a === undefined || g === undefined) return;
+  const pos = versPosition(a + g), posVoiture = versPosition(g), places = a * 19;
+  $("#etsi-titre").textContent = `${pilote} dans la ${voiture}`;
+  const hero = $("#etsi-hero");
+  compteur(hero, valeurDe(hero), pos, { format: x => fr(Math.round(x)) });
+  compteur($("#etsi-voiture"), valeurDe($("#etsi-voiture")), posVoiture, { format: x => fr(Math.round(x)) });
+  compteur($("#etsi-pilote-eff"), valeurDe($("#etsi-pilote-eff")), places, { format: x => signe(x) + " pl." });
+  compteur($("#etsi-total"), valeurDe($("#etsi-total")), pos, { format: x => fr(x, 1) });
+  const reels = (P.titulaires[voiture] || []);
+  const meilleurReel = reels.length ? Math.min(...reels.map(r => r[1])) : null;
+  $("#etsi-texte").innerHTML = `Position moyenne attendue : <strong>${fr(pos, 1)}e</strong> sur une grille de 20.`
+    + (meilleurReel !== null && !reels.some(r => r[0] === pilote)
+      ? ` ${pos < meilleurReel ? "Mieux" : "Moins bien"} que le meilleur pilote réel de cette voiture (${fr(meilleurReel, 1)}e).` : "")
+    + `<br><span class="helper">Une course isolée varie d'environ ±${fr(P.sigma_places)} places autour de cette moyenne.</span>`;
+  dessinerPiste(pilote, pos, reels);
+}
+function dessinerPiste(pilote, pos, reels) {
+  const piste = $("#track");
+  const gauche = p => ((20 - p) / 19 * 100) + "%";
+  if (!piste.dataset.pret) {
+    piste.innerHTML = `<div class="track__line"></div>${Array.from({ length: 20 }, (_, i) => 20 - i)
+      .map(p => `<span class="track__tick" style="left:${gauche(p)}">${p}</span>`).join("")}
+      <span class="track__end" style="left:0">← Fond de grille</span><span class="track__end" style="right:0">Victoire →</span>
+      <div class="marker marker--model" id="marker-model" style="left:${gauche(20)}"><span class="marker__label" id="marker-model-label"></span><div class="marker__dot"></div></div>`;
+    piste.dataset.pret = "1";
+  }
+  $$(".marker--reel", piste).forEach(m => m.remove());
+  reels.forEach(([nom, p], i) => {
+    const m = document.createElement("div");
+    m.className = "marker marker--reel"; m.style.left = gauche(20); m.style.opacity = 0;
+    m.innerHTML = `<span class="marker__label marker__label--up" style="bottom:${18 + (i % 2) * 18}px">${nom}</span><div class="marker__dot" data-tip="${nom} : ${fr(p, 1)}e en moyenne (réel)"></div>`;
+    piste.appendChild(m);
+    requestAnimationFrame(() => requestAnimationFrame(() => { m.style.left = gauche(p); m.style.opacity = 1; }));
+  });
+  $("#marker-model-label").textContent = `${pilote} (modèle)`;
+  const dot = $("#marker-model .marker__dot");
+  dot.setAttribute("data-tip", `${pilote} : ${fr(pos, 1)}e attendue (modèle)`);
+  requestAnimationFrame(() => { $("#marker-model").style.left = gauche(pos); });
+  dot.classList.remove("pulse"); void dot.offsetWidth; setTimeout(() => dot.classList.add("pulse"), 500);
+}
+selPilote.addEventListener("change", calculer);
+selSaison.addEventListener("change", () => { majEcuries(selEcurie.value); calculer(); });
+selEcurie.addEventListener("change", calculer);
+$("#etsi-hasard").addEventListener("click", () => {
+  const P = DATA.periodes[periodeEtsi];
+  const possibles = SCENARIOS.filter(([p, v]) => P.pilotes[p] !== undefined && P.voitures[v] !== undefined
+    && !(p === selPilote.value && v === `${selEcurie.value} ${selSaison.value}`));
+  let [p, v] = possibles.length ? possibles[Math.floor(Math.random() * possibles.length)] : [null, null];
+  if (!p) { const ps = Object.keys(P.pilotes), vs = Object.keys(P.voitures);
+    p = ps[Math.floor(Math.random() * ps.length)]; v = vs[Math.floor(Math.random() * vs.length)]; }
+  selPilote.value = p; selSaison.value = v.slice(-4); majEcuries(v.slice(0, -5)); calculer();
+});
+switcher($("#etsi-periode"), OPTIONS_PERIODES, periodeEtsi, v => { periodeEtsi = v; preparerEtsi(selPilote.value, `${selEcurie.value} ${selSaison.value}`); });
+let etsiPret = false;
+quandEntree[4] = () => { if (!etsiPret) { etsiPret = true; preparerEtsi("Max Verstappen", "Williams 2024"); } };
+
+// ---------- Démarrage ----------
+aller(clip((parseInt(location.hash.slice(1), 10) || 1) - 1, 0, etapes.length - 1));
+</script>
+</body>
+</html>

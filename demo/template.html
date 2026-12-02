@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 : le pilote ou la voiture ?</title>
+<!--
+  Application de démonstration du mini-projet R5.06.
+  Gabarit : construire_demo.py y insère les résultats du modèle (f1.py) à la place du marqueur de données.
+  Design repris de l'IBM Carbon Design System (https://carbondesignsystem.com/) :
+  - couleurs : tokens du thème White et palettes de visualisation de données ;
+  - typographie : IBM Plex Sans (licence OFL, fichiers dans assets/fonts/) ;
+  - animations : durées et courbes de Carbon Motion (https://carbondesignsystem.com/elements/motion/overview/).
+-->
+<style>
+@font-face { font-family: "IBM Plex Sans"; font-weight: 300; src: url("../assets/fonts/IBMPlexSans-Light.ttf") format("truetype"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../assets/fonts/IBMPlexSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../assets/fonts/IBMPlexSans-SemiBold.ttf") format("truetype"); }
+
+:root {
+  /* Carbon, thème White */
+  --background: #ffffff; --layer-01: #f4f4f4; --layer-accent-01: #e0e0e0;
+  --border-subtle: #c6c6c6; --border-strong: #8d8d8d; --border-inverse: #161616;
+  --text-primary: #161616; --text-secondary: #525252; --text-placeholder: #a8a8a8; --text-on-color: #ffffff;
+  --interactive: #0f62fe; --button-primary-hover: #0050e6; --button-primary-active: #002d9c;
+  --button-secondary: #393939; --button-secondary-hover: #474747;
+  --background-hover: #e8e8e8; --focus: #0f62fe;
+  --support-success: #24a148; --notification-success: #defbe6;
+  --support-info: #0043ce; --notification-info: #edf5ff;
+  --shell: #161616; --shell-text: #c6c6c6; --shell-hover: #2c2c2c;
+  /* Palette catégorielle Carbon (sous-ensemble validé pour le daltonisme) */
+  --voiture: #6929c4; --pilote: #009d9a; --magenta: #9f1853; --cyan: #1192e8;
+  /* Carbon Motion */
+  --fast-01: 70ms; --fast-02: 110ms; --moderate-01: 150ms; --moderate-02: 240ms; --slow-01: 400ms; --slow-02: 700ms;
+  --standard-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --standard-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
+  --entrance-productive: cubic-bezier(0, 0, 0.38, 0.9);
+  --entrance-expressive: cubic-bezier(0, 0, 0.3, 1);
+  --exit-productive: cubic-bezier(0.2, 0, 1, 0.9);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--background); color: var(--text-primary);
+  font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 20px; }
+button, select, input { font-family: inherit; }
+
+/* --- En-tête (UI Shell Carbon) --- */
+.shell { position: sticky; top: 0; z-index: 10; height: 48px; background: var(--shell); display: flex; align-items: stretch; }
+.shell__name { color: #f4f4f4; padding: 0 32px 0 16px; display: flex; align-items: center; font-size: 14px; white-space: nowrap; }
+.shell__name b { font-weight: 600; margin-right: 6px; }
+.shell__nav { display: flex; }
+.shell__item { position: relative; background: none; border: 0; color: var(--shell-text); padding: 0 16px; cursor: pointer;
+  font-size: 14px; transition: background var(--fast-02) var(--standard-productive), color var(--fast-02) var(--standard-productive); }
+.shell__item:hover { background: var(--shell-hover); color: #f4f4f4; }
+.shell__item::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--interactive);
+  transform: scaleX(0); transition: transform var(--moderate-02) var(--standard-productive); }
+.shell__item[aria-current="true"] { color: #f4f4f4; }
+.shell__item[aria-current="true"]::after { transform: scaleX(1); }
+.shell__item:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.shell__hint { margin-left: auto; color: #8d8d8d; font-size: 12px; padding: 0 16px; display: flex; align-items: center; }
+.progress { position: sticky; top: 48px; z-index: 9; height: 2px; background: var(--layer-accent-01); }
+.progress__bar { height: 100%; background: var(--interactive); width: 0; transition: width var(--slow-01) var(--standard-expressive); }
+
+/* --- Sections --- */
+main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: calc(100vh - 50px - 56px); }
+.step { display: none; }
+.step.is-active { display: block; animation: step-in var(--moderate-02) var(--entrance-expressive); }
+@keyframes step-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* Entrées échelonnées (Carbon : contenu statique, puis dynamique, puis visualisations) */
+.anim { opacity: 0; transform: translateY(12px); transition: opacity var(--moderate-02) var(--entrance-expressive),
+  transform var(--moderate-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.anim.is-in { opacity: 1; transform: none; }
+
+/* --- Typographie Carbon --- */
+.eyebrow { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); margin: 0 0 8px; }
+.display { font-size: 54px; line-height: 64px; font-weight: 300; margin: 0 0 16px; letter-spacing: 0; }
+.heading-05 { font-size: 32px; line-height: 40px; font-weight: 400; margin: 0 0 8px; }
+.heading-03 { font-size: 20px; line-height: 28px; font-weight: 400; margin: 0 0 8px; }
+.lead { font-size: 20px; line-height: 28px; font-weight: 300; color: var(--text-secondary); max-width: 52rem; margin: 0 0 32px; }
+.body-02 { font-size: 16px; line-height: 24px; }
+.helper { font-size: 12px; line-height: 16px; color: var(--text-secondary); letter-spacing: .32px; }
+.hero { font-size: 96px; line-height: 100px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* --- Composants --- */
+.btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 48px;
+  padding: 0 16px; border: 0; cursor: pointer; font-size: 14px; text-align: left;
+  transition: background var(--fast-02) var(--standard-productive), transform var(--fast-01) var(--standard-productive); }
+.btn:active { transform: scale(.98); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px #fff; }
+.btn--primary { background: var(--interactive); color: var(--text-on-color); }
+.btn--primary:hover { background: var(--button-primary-hover); }
+.btn--primary:active { background: var(--button-primary-active); }
+.btn--secondary { background: var(--button-secondary); color: var(--text-on-color); }
+.btn--secondary:hover { background: var(--button-secondary-hover); }
+.btn--ghost { background: transparent; color: var(--interactive); }
+.btn--ghost:hover { background: var(--background-hover); }
+.btn[disabled] { background: #c6c6c6; color: #8d8d8d; cursor: not-allowed; }
+.btn .arrow { transition: transform var(--moderate-01) var(--standard-productive); }
+.btn:hover .arrow { transform: translateX(4px); }
+.actions { display: flex; gap: 1px; flex-wrap: wrap; margin-top: 24px; }
+
+.switcher { display: inline-flex; margin-bottom: 24px; }
+.switcher button { height: 40px; padding: 0 16px; border: 1px solid var(--border-inverse); background: transparent; color: var(--text-secondary);
+  cursor: pointer; font-size: 14px; margin-left: -1px;
+  transition: background var(--fast-02) var(--standard-productive), color var(--fast-02) var(--standard-productive); }
+.switcher button:first-child { margin-left: 0; }
+.switcher button:hover { background: var(--background-hover); color: var(--text-primary); }
+.switcher button[aria-pressed="true"] { background: var(--border-inverse); color: var(--text-on-color); }
+
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field label { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); }
+.select { appearance: none; height: 40px; padding: 0 40px 0 16px; background: var(--layer-01)
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 11 3 6l.7-.7L8 9.6l4.3-4.3.7.7z' fill='%23161616'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 0; border-bottom: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; cursor: pointer; width: 100%;
+  transition: background-color var(--fast-02) var(--standard-productive); }
+.select:hover { background-color: var(--background-hover); }
+.select:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 16px; align-items: end; }
+
+.tile { background: var(--layer-01); padding: 16px; position: relative; overflow: hidden; }
+.tile--accent { border-left: 3px solid var(--accent, var(--interactive)); }
+.tile .label { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); }
+.tile .value { font-size: 42px; line-height: 50px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+.stats .tile { min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }
+
+/* Curseur (Slider Carbon) */
+.slider { display: flex; align-items: center; gap: 24px; margin: 24px 0 8px; max-width: 760px; }
+.slider input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 24px; background: transparent; cursor: pointer; }
+.slider input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--border-inverse) var(--fill, 50%), var(--border-subtle) var(--fill, 50%)); }
+.slider input[type=range]::-moz-range-track { height: 2px; background: var(--border-subtle); }
+.slider input[type=range]::-moz-range-progress { height: 2px; background: var(--border-inverse); }
+.slider input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--border-inverse);
+  margin-top: -6px; transition: transform var(--fast-02) var(--standard-productive); }
+.slider input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--border-inverse);
+  transition: transform var(--fast-02) var(--standard-productive); }
+.slider input[type=range]:hover::-webkit-slider-thumb, .slider input[type=range]:active::-webkit-slider-thumb { transform: scale(1.43); }
+.slider input[type=range]:hover::-moz-range-thumb { transform: scale(1.43); }
+.slider input[type=range]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.slider__value { font-size: 54px; line-height: 64px; font-weight: 300; min-width: 150px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Notification inline (Carbon, faible contraste) */
+.notif { display: flex; gap: 12px; padding: 14px 16px; border-left: 3px solid; margin: 16px 0; max-width: 760px; }
+.notif--success { background: var(--notification-success); border-color: var(--support-success); }
+.notif--info { background: var(--notification-info); border-color: var(--support-info); }
+.notif svg { flex: none; margin-top: 2px; }
+
+/* Puces sélectionnables (pronostic) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; max-width: 900px; }
+.chip { height: 32px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--background);
+  cursor: pointer; font-size: 14px; color: var(--text-primary);
+  transition: background var(--fast-02) var(--standard-productive), border-color var(--fast-02) var(--standard-productive), transform var(--fast-01) var(--standard-productive); }
+.chip:hover { background: var(--background-hover); }
+.chip:active { transform: scale(.96); }
+.chip[aria-pressed="true"] { background: var(--border-inverse); border-color: var(--border-inverse); color: var(--text-on-color); }
+.chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* Barres horizontales */
+.bars { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; column-gap: 16px; row-gap: 6px; align-items: center; margin-top: 16px; }
+.bars__label { text-align: right; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bars__label small { color: var(--text-secondary); font-size: 12px; }
+.bars__track { position: relative; height: 28px; display: flex; align-items: center; }
+.bars__fill { height: 100%; width: 0; transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.bars__value { margin-left: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: 0;
+  transition: opacity var(--moderate-02) var(--entrance-productive); transition-delay: calc(var(--delay, 0ms) + 300ms); }
+.bars.is-in .bars__value { opacity: 1; }
+.bars__row--guess .bars__label { font-weight: 600; }
+.bars__row--guess .bars__fill { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+
+.stack { display: flex; height: 36px; width: 100%; }
+.stack > div { height: 100%; width: 0; display: flex; align-items: center; justify-content: center; color: var(--text-on-color);
+  font-size: 12px; white-space: nowrap; overflow: hidden; transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.stack > div + div { border-left: 2px solid var(--background); }
+.guess-line { position: absolute; top: -8px; bottom: -8px; width: 0; border-left: 2px dashed var(--text-primary); left: 0;
+  transition: left var(--slow-02) var(--standard-expressive); pointer-events: none; }
+.guess-tag { position: absolute; top: -28px; transform: translateX(-50%); font-size: 12px; white-space: nowrap; background: var(--text-primary);
+  color: var(--text-on-color); padding: 2px 6px; }
+
+.legend { display: flex; gap: 24px; font-size: 12px; color: var(--text-secondary); margin: 8px 0 0; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+
+.split { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; align-items: start; margin-top: 32px; }
+.reveal { display: none; }
+.reveal.is-open { display: block; }
+
+/* Piste « Et si » */
+.track { position: relative; height: 150px; margin: 56px 8px 8px; }
+.track__line { position: absolute; left: 0; right: 0; top: 75px; height: 2px; background: var(--border-subtle); }
+.track__tick { position: absolute; top: 84px; transform: translateX(-50%); font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.track__tick::before { content: ""; position: absolute; left: 50%; top: -12px; width: 1px; height: 6px; background: var(--border-strong); }
+.marker { position: absolute; top: 75px; transform: translate(-50%, -50%); transition: left var(--slow-02) var(--standard-expressive), opacity var(--moderate-02) var(--standard-productive); }
+.marker__dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--background); margin: 0 auto; }
+.marker--model .marker__dot { width: 24px; height: 24px; background: var(--voiture); border: 3px solid var(--background); box-shadow: 0 0 0 1px var(--voiture); }
+.marker--model .marker__dot.pulse { animation: pulse var(--slow-02) var(--standard-expressive); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 0 rgba(105, 41, 196, .45); } 100% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 18px rgba(105, 41, 196, 0); } }
+.marker__label { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
+.marker__label--up { bottom: 26px; } .marker__label--down { top: 22px; }
+.marker--model .marker__label { color: var(--text-primary); font-weight: 600; bottom: 62px; }
+.marker--model .marker__label::after { content: ""; position: absolute; left: 50%; top: 18px; width: 1px; height: 26px; background: var(--voiture); }
+.track__end { position: absolute; top: 112px; font-size: 12px; color: var(--text-secondary); }
+
+.equation { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 16px; align-items: stretch; margin-top: 24px; }
+.equation .op { display: flex; align-items: center; font-size: 32px; font-weight: 300; color: var(--text-secondary); }
+
+/* Graphique en ligne */
+.chart svg { width: 100%; height: auto; overflow: visible; }
+.chart .line { fill: none; stroke-width: 2.5; }
+.chart .pt { transition: r var(--fast-02) var(--standard-productive); }
+.chart .pt:hover { r: 7; }
+.axis text { fill: var(--text-secondary); font-size: 12px; }
+.axis line { stroke: var(--layer-accent-01); }
+
+.tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--text-primary); color: var(--text-on-color); padding: 6px 10px;
+  font-size: 12px; line-height: 16px; opacity: 0; transform: translateY(4px);
+  transition: opacity var(--fast-02) var(--standard-productive), transform var(--fast-02) var(--standard-productive); max-width: 280px; }
+.tooltip.is-on { opacity: 1; transform: none; }
+
+footer { border-top: 1px solid var(--layer-accent-01); padding: 16px 32px; color: var(--text-secondary); font-size: 12px; text-align: center; }
+footer a { color: var(--interactive); }
+
+@media (max-width: 900px) {
+  .stats { grid-template-columns: repeat(2, 1fr); } .split, .grid-3, .equation { grid-template-columns: 1fr; }
+  .display { font-size: 42px; line-height: 50px; } .shell__hint { display: none; } .shell__name { padding-right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+</style>
+</head>
+<body>
+<header class="shell">
+  <div class="shell__name"><b>R5.06</b> Formule 1</div>
+  <nav class="shell__nav" id="nav" aria-label="Étapes"></nav>
+  <div class="shell__hint">Naviguer avec ← →</div>
+</header>
+<div class="progress"><div class="progress__bar" id="progress"></div></div>
+
+<main>
+  <!-- 1. Accueil -->
+  <section class="step" data-titre="Accueil">
+    <p class="eyebrow anim">Mini-projet R5.06 · Formule 1, 1950-2024 · Kaggle</p>
+    <h1 class="display anim" style="--delay:60ms">Le pilote ou la voiture ?</h1>
+    <p class="lead anim" style="--delay:120ms">Un champion gagne-t-il dans n'importe quelle voiture ? Une régression linéaire à effets fixes sépare,
+      dans chaque résultat, ce qui revient au pilote et ce qui revient à sa voiture.</p>
+    <div class="stats" id="stats"></div>
+    <div class="actions anim" style="--delay:480ms">
+      <button class="btn btn--primary" data-aller="1">Commencer <span class="arrow">→</span></button>
+    </div>
+  </section>
+
+  <!-- 2. Sondage -->
+  <section class="step" data-titre="Sondage">
+    <p class="eyebrow anim">Sondage</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Selon vous, quelle part du résultat d'un pilote revient à sa voiture ?</h2>
+    <p class="helper anim" style="--delay:80ms">Le hasard de la course est retiré : on ne compare que ce qui vient de la voiture et ce qui vient du pilote.</p>
+    <div class="slider anim" style="--delay:120ms">
+      <input type="range" id="sondage" min="0" max="100" step="1" value="50" aria-label="Part de la voiture en %">
+      <div class="slider__value"><span id="sondage-val">50</span> %</div>
+    </div>
+    <div class="actions anim" style="--delay:160ms">
+      <button class="btn btn--primary" id="sondage-go">Révéler la réponse du modèle <span class="arrow">→</span></button>
+      <button class="btn btn--ghost" id="sondage-reset" hidden>Recommencer</button>
+    </div>
+    <div class="reveal" id="sondage-reveal">
+      <div class="split">
+        <div>
+          <p class="eyebrow">Réponse du modèle, 1950-2024</p>
+          <div class="hero"><span id="sondage-hero">0</span> %</div>
+          <p class="body-02" id="sondage-texte"></p>
+        </div>
+        <div>
+          <p class="eyebrow">Part relative de la voiture, par époque</p>
+          <div id="sondage-bars"></div>
+          <div class="legend"><span style="--c:var(--voiture)">Voiture</span><span style="--c:var(--pilote)">Pilote</span><span style="--c:transparent;border-left:2px dashed #161616;padding-left:6px">Votre estimation</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Le hasard recule -->
+  <section class="step" data-titre="Le hasard recule">
+    <p class="eyebrow anim">Pourquoi la voiture pèse-t-elle plus aujourd'hui ?</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Les pannes ont presque disparu : les écarts entre voitures se voient mieux</h2>
+    <p class="helper anim" style="--delay:80ms">Issue des départs, par décennie. Une panne ne dit rien du pilote : on l'exclut de la mesure de performance.</p>
+    <div class="split" style="grid-template-columns: 1fr 2.4fr">
+      <div>
+        <div class="tile tile--accent anim" style="--accent:var(--pilote);--delay:120ms">
+          <div class="label">Abandons mécaniques, années 1950</div><div class="value"><span id="meca-debut">0</span> %</div></div>
+        <div class="tile tile--accent anim" style="--accent:var(--pilote);--delay:180ms;margin-top:16px">
+          <div class="label">Abandons mécaniques, années 2020</div><div class="value"><span id="meca-fin">0</span> %</div></div>
+        <p class="body-02 anim" style="--delay:240ms">Moins de hasard, c'est plus de place pour la voiture <em>et</em> le pilote. Pour comparer les époques,
+          le modèle raisonne donc en <strong>part relative</strong> voiture / pilote.</p>
+      </div>
+      <div class="chart anim" style="--delay:300ms" id="chart-fiab"></div>
+    </div>
+  </section>
+
+  <!-- 4. Qui est le meilleur ? -->
+  <section class="step" data-titre="Qui est le meilleur ?">
+    <p class="eyebrow anim">Classement « pilote seul »</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Une fois la voiture retirée, qui est le meilleur pilote ?</h2>
+    <div class="switcher anim" style="--delay:80ms" id="classement-periode"></div>
+    <p class="helper anim" style="--delay:120ms">Votre pronostic pour la 1re place :</p>
+    <div class="chips anim" style="--delay:160ms" id="chips"></div>
+    <div class="actions anim" style="--delay:200ms">
+      <button class="btn btn--primary" id="classement-go">Révéler le classement <span class="arrow">→</span></button>
+    </div>
+    <div class="reveal" id="classement-reveal">
+      <div id="classement-notif"></div>
+      <div id="classement-bars"></div>
+      <div class="legend"><span style="--c:var(--voiture)">Champion du monde</span><span style="--c:var(--pilote)">Jamais champion</span></div>
+      <p class="helper" style="margin-top:16px">Places gagnées par rapport à un pilote moyen dans la même voiture, sur une grille de 20 (au moins 50 courses).
+        Deux pilotes voisins ne sont pas significativement différents (bootstrap, modele.ipynb).</p>
+    </div>
+  </section>
+
+  <!-- 5. Et si… ? -->
+  <section class="step" data-titre="Et si… ?">
+    <p class="eyebrow anim">Simulateur</p>
+    <h2 class="heading-05 anim" style="--delay:40ms">Et si… ? N'importe quel pilote dans n'importe quelle voiture</h2>
+    <div class="switcher anim" style="--delay:80ms" id="etsi-periode"></div>
+    <div class="grid-3 anim" style="--delay:120ms">
+      <div class="field"><label for="etsi-pilote">Pilote</label><select class="select" id="etsi-pilote"></select></div>
+      <div class="field"><label for="etsi-saison">Saison de la voiture</label><select class="select" id="etsi-saison"></select></div>
+      <div class="field"><label for="etsi-ecurie">Écurie</label><select class="select" id="etsi-ecurie"></select></div>
+      <button class="btn btn--secondary" id="etsi-hasard">Surprends-moi <span class="arrow">↻</span></button>
+    </div>
+    <div class="split anim" style="--delay:200ms;grid-template-columns:1fr 2fr">
+      <div>
+        <p class="eyebrow" id="etsi-titre"></p>
+        <div class="hero">P<span id="etsi-hero">20</span></div>
+        <p class="body-02" id="etsi-texte"></p>
+      </div>
+      <div class="equation">
+        <div class="tile tile--accent" style="--accent:var(--voiture)"><div class="label">La voiture, avec un pilote moyen</div>
+          <div class="value">P<span id="etsi-voiture">20</span></div></div>
+        <div class="op">+</div>
+        <div class="tile tile--accent" style="--accent:var(--pilote)"><div class="label">Ce qu'apporte le pilote</div>
+          <div class="value"><span id="etsi-pilote-eff">0</span></div></div>
+        <div class="op">=</div>
+        <div class="tile tile--accent" style="--accent:var(--text-primary)"><div class="label">Position moyenne attendue</div>
+          <div class="value">P<span id="etsi-total">20</span></div></div>
+      </div>
+    </div>
+    <div class="track anim" style="--delay:280ms" id="track"></div>
+    <p class="helper" style="margin-left:8px">Point violet : prédiction du modèle. Points gris : pilotes qui ont vraiment conduit cette voiture (position moyenne réelle).</p>
+  </section>
+</main>
+
+<footer>Données : <a href="https://www.kaggle.com/datasets/rohanrao/formula-1-world-championship-1950-2020">Kaggle, Formula 1 World Championship (CC0)</a>
+  · Modèle : régression linéaire à effets fixes (f1.py) · Design : <a href="https://carbondesignsystem.com/">IBM Carbon Design System</a></footer>
+<div class="tooltip" id="tooltip" role="tooltip"></div>
+
+<script>
+"use strict";
+const DATA = /*__DONNEES__*/null;
+
+// ---------- Outils ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const fr = (x, d = 0) => x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const signe = (x, d = 1) => (x >= 0 ? "+" : "−") + fr(Math.abs(x), d);
+const clip = (x, a, b) => Math.min(b, Math.max(a, x));
+const versPosition = s => 1 + (1 - clip(s, 0, 1)) * 19;
+const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Courbes de Carbon Motion, résolues en JS pour les compteurs
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => { let t = x; for (let i = 0; i < 6; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t -= (X(t) - x) / d; } return Y(clip(t, 0, 1)); };
+}
+const EXPRESSIF = bezier(0.4, 0.14, 0.3, 1);       // standard expressive
+const ENTREE = bezier(0, 0, 0.3, 1);               // entrance expressive
+
+/** Anime un nombre de `de` à `a` dans l'élément (durée Carbon slow-02 par défaut). */
+function compteur(el, de, a, { duree = 700, format = x => fr(x), courbe = EXPRESSIF, delai = 0 } = {}) {
+  if (el._raf) cancelAnimationFrame(el._raf);
+  if (reduit) { el.textContent = format(a); return; }
+  const t0 = performance.now() + delai;
+  const pas = now => {
+    const p = clip((now - t0) / duree, 0, 1);
+    el.textContent = format(de + (a - de) * courbe(p));
+    if (p < 1) el._raf = requestAnimationFrame(pas);
+  };
+  el._raf = requestAnimationFrame(pas);
+}
+const valeurDe = el => parseFloat((el.textContent || "0").replace(/\s/g, "").replace("−", "-").replace(",", ".")) || 0;
+
+// Infobulle partagée (survol des marques des graphiques)
+const tip = $("#tooltip");
+document.addEventListener("mousemove", e => {
+  const cible = e.target.closest("[data-tip]");
+  if (!cible) { tip.classList.remove("is-on"); return; }
+  tip.textContent = cible.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY + 16) + "px";
+  tip.classList.add("is-on");
+});
+
+// ---------- Navigation ----------
+const etapes = $$(".step");
+const quandEntree = {};       // index d'étape -> fonction appelée à chaque entrée
+let courante = -1;
+
+function aller(i) {
+  i = clip(i, 0, etapes.length - 1);
+  if (i === courante) return;
+  etapes.forEach((s, k) => s.classList.toggle("is-active", k === i));
+  $$(".anim", etapes[i]).forEach(el => el.classList.remove("is-in"));
+  requestAnimationFrame(() => requestAnimationFrame(() => $$(".anim", etapes[i]).forEach(el => el.classList.add("is-in"))));
+  $$(".shell__item").forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  $("#progress").style.width = ((i + 1) / etapes.length * 100) + "%";
+  courante = i;
+  history.replaceState(null, "", "#" + (i + 1));
+  window.scrollTo({ top: 0, behavior: reduit ? "auto" : "smooth" });
+  if (quandEntree[i]) quandEntree[i]();
+}
+$("#nav").innerHTML = etapes.map((s, i) => `<button class="shell__item" data-aller="${i}">${i + 1}. ${s.dataset.titre}</button>`).join("");
+document.addEventListener("click", e => { const b = e.target.closest("[data-aller]"); if (b) aller(+b.dataset.aller); });
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, select, textarea")) return;
+  if (e.key === "ArrowRight") aller(courante + 1);
+  if (e.key === "ArrowLeft") aller(courante - 1);
+});
+
+/** Remplit un sélecteur de type « content switcher ». */
+function switcher(el, options, actif, auChoix) {
+  el.innerHTML = options.map(([v, t]) => `<button aria-pressed="${v === actif}" data-v="${v}">${t}</button>`).join("");
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    $$("button", el).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    auChoix(b.dataset.v);
+  });
+}
+const OPTIONS_PERIODES = Object.entries(DATA.periodes).map(([k, p]) => [k, p.nom]);
+
+// ---------- 1. Accueil ----------
+const STATS = [["saisons", "Saisons"], ["grands_prix", "Grands Prix"], ["resultats", "Résultats de course"], ["pilotes", "Pilotes"]];
+$("#stats").innerHTML = STATS.map(([k, t], i) =>
+  `<div class="tile anim" style="--delay:${180 + i * 60}ms"><div class="label">${t}</div><div class="value" data-stat="${k}">0</div></div>`).join("");
+quandEntree[0] = () => $$("[data-stat]").forEach((el, i) => compteur(el, 0, DATA.stats[el.dataset.stat], { duree: 1200, delai: 200 + i * 60, courbe: ENTREE }));
+
+// ---------- 2. Sondage ----------
+const sondage = $("#sondage"), sondageVal = $("#sondage-val");
+const majCurseur = () => { sondageVal.textContent = sondage.value; sondage.style.setProperty("--fill", sondage.value + "%"); };
+sondage.addEventListener("input", majCurseur); majCurseur();
+
+$("#sondage-go").addEventListener("click", () => {
+  const estimation = +sondage.value;
+  const dec = DATA.decomposition, tout = dec.at(-1), reel = tout.relative * 100;
+  $("#sondage-reveal").classList.add("is-open");
+  $("#sondage-go").hidden = true; $("#sondage-reset").hidden = false; sondage.disabled = true;
+  compteur($("#sondage-hero"), 0, reel, { duree: 1200 });
+  const ecart = Math.abs(estimation - reel);
+  $("#sondage-texte").innerHTML = `Votre estimation : <strong>${estimation} %</strong>, à ${fr(ecart)} points du modèle. `
+    + `${ecart <= 5 ? "Excellent !" : ecart <= 15 ? "Pas loin." : "Le modèle vous surprend."} Le pilote compte pour <strong>${fr(100 - reel)} %</strong>.`;
+  const box = $("#sondage-bars");
+  box.innerHTML = dec.map((d, i) => `
+    <div style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin:${i === dec.length - 1 ? 22 : 10}px 0 0">
+      <div class="helper" style="text-align:right;color:#161616">${d.epoque}</div>
+      <div style="position:relative">
+        <div class="stack">
+          <div style="background:var(--voiture);--delay:${i * 80}ms" data-w="${d.relative * 100}" data-tip="${d.epoque} : voiture ${fr(d.relative * 100)} %">Voiture ${fr(d.relative * 100)} %</div>
+          <div style="background:var(--pilote);--delay:${i * 80 + 120}ms" data-w="${100 - d.relative * 100}" data-tip="${d.epoque} : pilote ${fr(100 - d.relative * 100)} %">${fr(100 - d.relative * 100)} %</div>
+        </div>
+        ${i === 0 ? `<div class="guess-line" id="guess-line"><span class="guess-tag">Vous : ${estimation} %</span></div>` : ""}
+      </div>
+    </div>`).join("");
+  // la ligne pointillée couvre toutes les barres
+  const ligne = $("#guess-line"); ligne.style.bottom = `-${(dec.length - 1) * 46 + 20}px`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$(".stack > div", box).forEach(el => el.style.width = el.dataset.w + "%");
+    ligne.style.left = estimation + "%";
+  }));
+});
+$("#sondage-reset").addEventListener("click", () => {
+  $("#sondage-reveal").classList.remove("is-open");
+  $("#sondage-go").hidden = false; $("#sondage-reset").hidden = true; sondage.disabled = false;
+});
+
+// ---------- 3. Le hasard recule ----------
+function dessinerFiabilite() {
+  const f = DATA.fiabilite, W = 760, H = 380, g = 48, d = 32, h0 = 24, b = 40;
+  const x = i => g + i * (W - g - d - 90) / (f.length - 1), y = v => h0 + (100 - v) / 100 * (H - h0 - b);
+  const series = [["arrive", "Arrivés", "var(--voiture)"], ["mecanique", "Pannes mécaniques", "var(--pilote)"]];
+  const grille = [0, 25, 50, 75, 100].map(v => `<line x1="${g}" x2="${W - d - 90}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 10}" y="${y(v) + 4}" text-anchor="end">${v} %</text>`).join("");
+  const axeX = f.map((r, i) => `<text x="${x(i)}" y="${H - 14}" text-anchor="middle">${r.decennie}s</text>`).join("");
+  const lignes = series.map(([k, nom, c], si) => {
+    const pts = f.map((r, i) => `${x(i)},${y(r[k])}`).join(" ");
+    const dernier = f.at(-1);
+    return `<polyline class="line" points="${pts}" stroke="${c}" data-serie="${si}"/>
+      ${f.map((r, i) => `<circle class="pt" cx="${x(i)}" cy="${y(r[k])}" r="5" fill="${c}" stroke="#fff" stroke-width="2"
+         style="opacity:0;transition:opacity 240ms cubic-bezier(0,0,.3,1) ${400 + i * 60}ms, r 110ms" data-tip="${nom}, années ${r.decennie} : ${fr(r[k], 1)} % des départs"/>`).join("")}
+      <text x="${x(f.length - 1) + 12}" y="${y(dernier[k]) + 4}" fill="#161616" font-size="13">${nom} ${fr(dernier[k])} %</text>`;
+  }).join("");
+  $("#chart-fiab").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Part des départs terminés et des pannes mécaniques par décennie">
+    <g class="axis">${grille}${axeX}</g>${lignes}</svg>`;
+}
+quandEntree[2] = () => {
+  dessinerFiabilite();
+  const f = DATA.fiabilite;
+  compteur($("#meca-debut"), 0, f[0].mecanique, { duree: 1200, delai: 200 });
+  compteur($("#meca-fin"), 0, f.at(-1).mecanique, { duree: 1200, delai: 260 });
+  // Tracé progressif des lignes (stroke-dashoffset), puis apparition des points
+  $$("#chart-fiab polyline").forEach((l, i) => {
+    const L = l.getTotalLength();
+    l.style.strokeDasharray = L; l.style.strokeDashoffset = L;
+    l.getBoundingClientRect();
+    l.style.transition = `stroke-dashoffset 1400ms cubic-bezier(0.4, 0.14, 0.3, 1) ${300 + i * 200}ms`;
+    l.style.strokeDashoffset = 0;
+  });
+  requestAnimationFrame(() => $$("#chart-fiab .pt").forEach(p => p.style.opacity = 1));
+};
+
+// ---------- 4. Qui est le meilleur ? ----------
+let periodeClassement = "hybride", prono = null;
+function preparerClassement() {
+  const c = DATA.periodes[periodeClassement].classement;
+  const candidats = c.slice(0, 12).map(r => r.pilote).sort((a, b) => a.localeCompare(b, "fr"));
+  prono = null;
+  $("#chips").innerHTML = candidats.map(p => `<button class="chip" aria-pressed="false" data-p="${p}">${p}</button>`).join("");
+  $("#classement-reveal").classList.remove("is-open");
+}
+$("#chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  prono = b.dataset.p;
+  $$(".chip").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+switcher($("#classement-periode"), OPTIONS_PERIODES, periodeClassement, v => { periodeClassement = v; preparerClassement(); });
+preparerClassement();
+
+const ICONE_OK = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#24a148"/><path d="m6.8 10.6-2.4-2.4.8-.8 1.6 1.6 3.8-3.8.8.8z" fill="#fff"/></svg>`;
+const ICONE_INFO = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#0043ce"/><path d="M7.4 7h1.2v4.5H7.4zM8 4.3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z" fill="#fff"/></svg>`;
+
+$("#classement-go").addEventListener("click", () => {
+  const c = DATA.periodes[periodeClassement].classement.slice(0, 15);
+  const premier = c[0].pilote;
+  const notif = $("#classement-notif");
+  if (prono) {
+    const rang = DATA.periodes[periodeClassement].classement.findIndex(r => r.pilote === prono) + 1;
+    const bon = prono === premier;
+    notif.innerHTML = `<div class="notif notif--${bon ? "success" : "info"}">${bon ? ICONE_OK : ICONE_INFO}<div>
+      <strong>${bon ? "Bien vu !" : "Raté."}</strong> ${prono} est ${rang === 1 ? "1er" : rang + "e"}
+      (${signe(c.find(r => r.pilote === prono)?.places ?? DATA.periodes[periodeClassement].classement[rang - 1].places)} places).
+      ${bon ? "" : `Le n°1 est ${premier}.`}</div></div>`;
+  } else notif.innerHTML = "";
+  const max = Math.max(...c.map(r => r.places));
+  const box = $("#classement-bars");
+  box.innerHTML = `<div class="bars">${c.map((r, i) => {
+    const couleur = r.titres > 0 ? "var(--voiture)" : "var(--pilote)";
+    const titre = r.titres > 0 ? ` · ${r.titres} titre${r.titres > 1 ? "s" : ""}` : "";
+    return `<div class="bars__label${r.pilote === prono ? " bars__row--guess" : ""}">${i + 1}. ${r.pilote} <small>${r.periode}</small></div>
+      <div class="bars__track${r.pilote === prono ? " bars__row--guess" : ""}">
+        <div class="bars__fill" style="background:${couleur};--delay:${i * 30}ms" data-w="${r.places / max * 82}"
+          data-tip="${r.pilote} (${r.periode}) : ${signe(r.places)} places, ${r.courses} courses${titre}"></div>
+        <span class="bars__value" style="--delay:${i * 30}ms"><span data-places="${r.places}">+0,0</span>${titre}</span>
+      </div>`;
+  }).join("")}</div>`;
+  $("#classement-reveal").classList.add("is-open");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $(".bars", box).classList.add("is-in");
+    $$(".bars__fill", box).forEach(el => el.style.width = el.dataset.w + "%");
+    $$("[data-places]", box).forEach((el, i) => compteur(el, 0, +el.dataset.places, { duree: 900, delai: i * 30 + 200, format: x => signe(x) }));
+  }));
+});
+
+// ---------- 5. Et si… ? ----------
+let periodeEtsi = "hybride";
+const selPilote = $("#etsi-pilote"), selSaison = $("#etsi-saison"), selEcurie = $("#etsi-ecurie");
+const SCENARIOS = [["Max Verstappen", "Williams 2024"], ["Fernando Alonso", "Red Bull 2023"], ["Lewis Hamilton", "Haas F1 Team 2024"],
+  ["Lando Norris", "Mercedes 2016"], ["Charles Leclerc", "Mercedes 2020"], ["Max Verstappen", "Sauber 2023"],
+  ["George Russell", "Red Bull 2023"], ["Fernando Alonso", "Mercedes 2015"], ["Sebastian Vettel", "Mercedes 2019"],
+  ["Lewis Hamilton", "Williams 2019"]];
+
+function options(sel, valeurs, choisie) {
+  sel.innerHTML = valeurs.map(v => `<option${v === choisie ? " selected" : ""}>${v}</option>`).join("");
+}
+function voituresDe(p) { return Object.keys(DATA.periodes[p].voitures); }
+function preparerEtsi(pilote, voiture) {
+  const P = DATA.periodes[periodeEtsi];
+  const pilotes = Object.keys(P.pilotes).sort((a, b) => a.localeCompare(b, "fr"));
+  const voitures = voituresDe(periodeEtsi);
+  const saisons = [...new Set(voitures.map(v => +v.slice(-4)))].sort((a, b) => b - a);
+  pilote = pilotes.includes(pilote) ? pilote : (pilotes.includes("Max Verstappen") ? "Max Verstappen" : pilotes[0]);
+  if (!voitures.includes(voiture)) voiture = voitures.includes("Williams 2024") ? "Williams 2024" : voitures[0];
+  options(selPilote, pilotes, pilote);
+  options(selSaison, saisons.map(String), voiture.slice(-4));
+  majEcuries(voiture.slice(0, -5));
+  calculer();
+}
+function majEcuries(choisie) {
+  const s = selSaison.value;
+  const ecuries = voituresDe(periodeEtsi).filter(v => v.endsWith(" " + s)).map(v => v.slice(0, -5)).sort((a, b) => a.localeCompare(b, "fr"));
+  options(selEcurie, ecuries, ecuries.includes(choisie) ? choisie : (ecuries.includes("Williams") ? "Williams" : ecuries[0]));
+}
+function calculer() {
+  const P = DATA.periodes[periodeEtsi];
+  const pilote = selPilote.value, voiture = `${selEcurie.value} ${selSaison.value}`;
+  const a = P.pilotes[pilote], g = P.voitures[voiture];
+  if (a === undefined || g === undefined) return;
+  const pos = versPosition(a + g), posVoiture = versPosition(g), places = a * 19;
+  $("#etsi-titre").textContent = `${pilote} dans la ${voiture}`;
+  const hero = $("#etsi-hero");
+  compteur(hero, valeurDe(hero), pos, { format: x => fr(Math.round(x)) });
+  compteur($("#etsi-voiture"), valeurDe($("#etsi-voiture")), posVoiture, { format: x => fr(Math.round(x)) });
+  compteur($("#etsi-pilote-eff"), valeurDe($("#etsi-pilote-eff")), places, { format: x => signe(x) + " pl." });
+  compteur($("#etsi-total"), valeurDe($("#etsi-total")), pos, { format: x => fr(x, 1) });
+  const reels = (P.titulaires[voiture] || []);
+  const meilleurReel = reels.length ? Math.min(...reels.map(r => r[1])) : null;
+  $("#etsi-texte").innerHTML = `Position moyenne attendue : <strong>${fr(pos, 1)}e</strong> sur une grille de 20.`
+    + (meilleurReel !== null && !reels.some(r => r[0] === pilote)
+      ? ` ${pos < meilleurReel ? "Mieux" : "Moins bien"} que le meilleur pilote réel de cette voiture (${fr(meilleurReel, 1)}e).` : "")
+    + `<br><span class="helper">Une course isolée varie d'environ ±${fr(P.sigma_places)} places autour de cette moyenne.</span>`;
+  dessinerPiste(pilote, pos, reels);
+}
+function dessinerPiste(pilote, pos, reels) {
+  const piste = $("#track");
+  const gauche = p => ((20 - p) / 19 * 100) + "%";
+  if (!piste.dataset.pret) {
+    piste.innerHTML = `<div class="track__line"></div>${Array.from({ length: 20 }, (_, i) => 20 - i)
+      .map(p => `<span class="track__tick" style="left:${gauche(p)}">${p}</span>`).join("")}
+      <span class="track__end" style="left:0">← Fond de grille</span><span class="track__end" style="right:0">Victoire →</span>
+      <div class="marker marker--model" id="marker-model" style="left:${gauche(20)}"><span class="marker__label" id="marker-model-label"></span><div class="marker__dot"></div></div>`;
+    piste.dataset.pret = "1";
+  }
+  $$(".marker--reel", piste).forEach(m => m.remove());
+  reels.forEach(([nom, p], i) => {
+    const m = document.createElement("div");
+    m.className = "marker marker--reel"; m.style.left = gauche(20); m.style.opacity = 0;
+    m.innerHTML = `<span class="marker__label marker__label--up" style="bottom:${18 + (i % 2) * 18}px">${nom}</span><div class="marker__dot" data-tip="${nom} : ${fr(p, 1)}e en moyenne (réel)"></div>`;
+    piste.appendChild(m);
+    requestAnimationFrame(() => requestAnimationFrame(() => { m.style.left = gauche(p); m.style.opacity = 1; }));
+  });
+  $("#marker-model-label").textContent = `${pilote} (modèle)`;
+  const dot = $("#marker-model .marker__dot");
+  dot.setAttribute("data-tip", `${pilote} : ${fr(pos, 1)}e attendue (modèle)`);
+  requestAnimationFrame(() => { $("#marker-model").style.left = gauche(pos); });
+  dot.classList.remove("pulse"); void dot.offsetWidth; setTimeout(() => dot.classList.add("pulse"), 500);
+}
+selPilote.addEventListener("change", calculer);
+selSaison.addEventListener("change", () => { majEcuries(selEcurie.value); calculer(); });
+selEcurie.addEventListener("change", calculer);
+$("#etsi-hasard").addEventListener("click", () => {
+  const P = DATA.periodes[periodeEtsi];
+  const possibles = SCENARIOS.filter(([p, v]) => P.pilotes[p] !== undefined && P.voitures[v] !== undefined
+    && !(p === selPilote.value && v === `${selEcurie.value} ${selSaison.value}`));
+  let [p, v] = possibles.length ? possibles[Math.floor(Math.random() * possibles.length)] : [null, null];
+  if (!p) { const ps = Object.keys(P.pilotes), vs = Object.keys(P.voitures);
+    p = ps[Math.floor(Math.random() * ps.length)]; v = vs[Math.floor(Math.random() * vs.length)]; }
+  selPilote.value = p; selSaison.value = v.slice(-4); majEcuries(v.slice(0, -5)); calculer();
+});
+switcher($("#etsi-periode"), OPTIONS_PERIODES, periodeEtsi, v => { periodeEtsi = v; preparerEtsi(selPilote.value, `${selEcurie.value} ${selSaison.value}`); });
+let etsiPret = false;
+quandEntree[4] = () => { if (!etsiPret) { etsiPret = true; preparerEtsi("Max Verstappen", "Williams 2024"); } };
+
+// ---------- Démarrage ----------
+aller(clip((parseInt(location.hash.slice(1), 10) || 1) - 1, 0, etapes.length - 1));
+</script>
+</body>
+</html>
