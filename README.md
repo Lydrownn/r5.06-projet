@@ -29,7 +29,7 @@ Les autres fichiers (classements, arrêts aux stands, sprints, circuits) sont co
 
 Les supporters répètent qu'« un champion gagne dans n'importe quelle voiture ». Les données permettent de mettre ce cliché à l'épreuve. On ne peut pas observer le même pilote dans deux voitures au même moment, mais deux mécanismes permettent de séparer les effets :
 - **les coéquipiers** conduisent la même voiture : l'écart entre eux mesure la différence entre les pilotes ;
-- **les transferts** : la plupart des pilotes changent d'écurie au cours de leur carrière (505 sur 861 sont passés par au moins deux écuries). Leurs résultats avant et après un transfert permettent de comparer les voitures.
+- **les transferts** : la plupart des pilotes changent d'écurie au cours de leur carrière (397 des 686 pilotes ayant pris un départ sont passés par au moins deux écuries). Leurs résultats avant et après un transfert permettent de comparer les voitures.
 
 ### Sous-questions
 1. Quelle part des écarts de résultats s'explique par l'écurie (la voiture d'une saison), et quelle part par le pilote ?
@@ -42,6 +42,22 @@ Les supporters répètent qu'« un champion gagne dans n'importe quelle voiture 
 - Une « voiture » est définie comme le couple **écurie × saison** : une Ferrari de 2004 et une Ferrari de 2020 sont deux voitures différentes.
 - Les abandons mécaniques sont traités à part, car ils ne disent rien du pilote.
 - On exclut les pilotes et les écuries avec trop peu de courses pour que leur effet soit estimé de façon fiable (seuil à fixer).
+
+### Premiers constats (analyse exploratoire, `analyse.ipynb`)
+Score de course : position finale ramenée entre 0 (dernier) et 1 (vainqueur). Les abandons mécaniques et les 500 miles d'Indianapolis sont exclus.
+
+| Époque | Corrélation entre coéquipiers | Part de la variance expliquée par la voiture (ε²) | Abandons mécaniques |
+|---|---|---|---|
+| 1950-1969 | 0,15 | 12 % | ~40 % des départs |
+| 1970-1989 | 0,22 | 17 % | 33 à 40 % |
+| 1990-2013 | 0,33 | 35 % | 19 à 31 % |
+| 2014-2024 (hybride) | 0,55 | 51 % | 6 à 11 % |
+| Toutes époques | 0,39 | 34 % | |
+
+- **La voiture pèse de plus en plus**, mais une partie de cette hausse vient de la **baisse du hasard** (pannes, plateaux instables) : le modèle devra en tenir compte.
+- Connaître le pilote en plus de la voiture n'ajoute que quelques points de variance expliquée (37 % contre 34 %). Les deux facteurs se recouvrent presque entièrement, d'où le besoin du modèle à effets fixes.
+- En qualification (2003-2024), Verstappen bat son coéquipier dans 78 % des cas, Russell dans 75 %, Alonso dans 73 %.
+- Les saisons les plus dominées par une écurie : Red Bull 2023 (95 % des victoires), McLaren 1988 (94 %), Mercedes 2016 (90 %).
 
 ## Méthodologie envisagée
 
@@ -71,7 +87,7 @@ Les supporters répètent qu'« un champion gagne dans n'importe quelle voiture 
 | 10–15 min | Personne 3 | Démo « Et si… ? », limites, conclusion, retour au sondage du début | **Simulateur** : la salle choisit le pilote et la voiture |
 
 ### Reste à faire
-1. **Analyse exploratoire** (notebook) et premiers constats chiffrés.
+1. ~~Analyse exploratoire~~ : fait (`analyse.ipynb`).
 2. **Modèle** : régression à effets fixes, décomposition de la variance, comparaison entre coéquipiers.
 3. **Appli de démo** « Et si… ? » : on réutilise le squelette Streamlit et le thème Carbon du prototype Parcoursup.
 4. **Rapport** : introduction, analyse des données, méthodologie, résultats, analyse critique.
@@ -86,10 +102,13 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python telecharger_donnees.py   # seulement si data/f1/ est vide ou pour mettre à jour
+jupyter notebook analyse.ipynb
 ```
 
 ### Contenu du dépôt
 - `data/f1/` : CSV du jeu de données Kaggle (sauf `lap_times.csv`).
+- `analyse.ipynb` : analyse exploratoire (statuts d'arrivée, domination des écuries, coéquipiers, décomposition de la variance, duels en qualification, transferts, fiabilité).
+- `assets/fonts/` : police IBM Plex Sans (licence OFL) utilisée par les graphiques.
 - `telecharger_donnees.py` : télécharge et extrait le jeu de données depuis Kaggle.
 - `.streamlit/config.toml` : thème des applis (tokens de l'IBM Carbon Design System).
 - `archive/parcoursup/` : **ancien sujet abandonné** (Parcoursup 2023 : notebook, prototype d'appli, README d'origine), gardé pour mémoire.
