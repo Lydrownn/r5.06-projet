@@ -1,3 +1,5 @@
 .venv/
 .ipynb_checkpoints/
 __pycache__/
+# Trop volumineux et inutile pour le projet (re-téléchargeable via telecharger_donnees.py)
+data/f1/lap_times.csv

@@ -1,67 +1,64 @@
-# r5.06-projet
+# r5.06-projet : Formule 1, le pilote ou la voiture ?
 
-## Data set :
-"Parcoursup 2023 - vœux de poursuite d'études et de réorientation dans l'enseignement supérieur et réponses des établissements"
-<br>
-Il proviens de data.gouv.fr :
- www.data.gouv.fr/explore/parcoursup-2023-voeux-de-poursuite-detudes-et-de-reorientation-dans-lenseignement-superieur-et-reponses-des-etablissements-1?resource_id=6f622444-6596-424c-bca2-3e2fa763579e 
+## Jeu de données
 
-13 869 formations, 118 variables (capacité, candidats, classés, propositions et admis par type de bac, boursiers, mentions, origine géographique des admis, coordonnées GPS…).
+**« Formula 1 World Championship (1950 - 2024) »**, Kaggle :
+https://www.kaggle.com/datasets/rohanrao/formula-1-world-championship-1950-2020
+
+- Licence **CC0 (domaine public)**, dernière mise à jour le 29 janvier 2025.
+- Données issues de l'API Ergast, la base historique de référence des résultats de F1.
+- **75 saisons (1950 à 2024), 1 125 Grands Prix, 26 759 résultats de course, 861 pilotes, 211 écuries.**
+- 14 fichiers CSV reliés par des identifiants (`raceId`, `driverId`, `constructorId`…), comme une base relationnelle.
+
+### Fichiers utilisés
+
+| Fichier | Lignes | Rôle dans le projet |
+|---|---|---|
+| `results.csv` | 26 759 | **Table centrale** : une ligne par pilote et par course (pilote, écurie, position sur la grille, position finale, points, statut) |
+| `races.csv` | 1 125 | Saison, manche et circuit de chaque course |
+| `drivers.csv` | 861 | Nom, nationalité, date de naissance des pilotes |
+| `constructors.csv` | 212 | Nom et nationalité des écuries |
+| `status.csv` | 139 | Raison de l'arrivée ou de l'abandon (`Finished`, `Accident`, `Engine`, `Gearbox`…) : sert à séparer les abandons mécaniques (voiture) des accidents (pilote) |
+| `qualifying.csv` | 10 494 | Classement des qualifications (depuis 1994) : comparaison entre coéquipiers à voiture identique |
+
+Les autres fichiers (classements, arrêts aux stands, sprints, circuits) sont conservés dans `data/f1/` mais ne sont pas indispensables. `lap_times.csv` (17 Mo) n'est pas versionné : on peut le récupérer avec `telecharger_donnees.py`.
 
 ## Problématique
 
-> **À candidature égale, Parcoursup favorise-t-il les candidats dont le bac correspond à la filière visée ? Les quotas (bacs professionnels en BTS, bacs technologiques en BUT, boursiers) modifient-ils ces écarts, et sont-ils appliqués de façon homogène sur le territoire ?**
+> **Dans le résultat d'un pilote de Formule 1, quelle part revient au pilote et quelle part revient à la voiture ? Cette part a-t-elle évolué entre les années 1950 et l'ère hybride ?**
 
-L'approche est **symétrique** : on ne cherche pas seulement si les bacheliers technologiques et professionnels sont désavantagés, mais aussi si les bacheliers généraux le sont dans les formations techniques et professionnelles. Les **boursiers** forment un axe à part : la bourse n'a aucun lien avec le parcours scolaire, un écart les concernant ne peut donc pas s'expliquer par l'adéquation entre le bac et la filière.
+Les supporters répètent qu'« un champion gagne dans n'importe quelle voiture ». Les données permettent de mettre ce cliché à l'épreuve. On ne peut pas observer le même pilote dans deux voitures au même moment, mais deux mécanismes permettent de séparer les effets :
+- **les coéquipiers** conduisent la même voiture : l'écart entre eux mesure la différence entre les pilotes ;
+- **les transferts** : la plupart des pilotes changent d'écurie au cours de leur carrière (505 sur 861 sont passés par au moins deux écuries). Leurs résultats avant et après un transfert permettent de comparer les voitures.
 
 ### Sous-questions
-1. Existe-t-il un écart significatif entre la part de chaque profil (bac général, technologique, professionnel, boursier) parmi les **candidats** et sa part parmi les **propositions d'admission** ?
-2. Les profils dont le bac correspond à la filière sont-ils favorisés, et les autres désavantagés ?
-3. Quels facteurs expliquent ces écarts : type de filière, sélectivité, statut public/privé, tension (candidats par place), région ?
-4. Les filières soumises à des quotas présentent-elles des écarts différents des autres ?
-5. Les écarts varient-ils selon le territoire (Île-de-France, province, outre-mer), et les quotas sont-ils appliqués de la même façon partout ?
+1. Quelle part des écarts de résultats s'explique par l'écurie (la voiture d'une saison), et quelle part par le pilote ?
+2. Cette part a-t-elle évolué selon les époques (années 1950-1970, 1980-2000, ère hybride depuis 2014) ?
+3. Quels pilotes sont les meilleurs **une fois l'effet de la voiture retiré** ? Le classement diffère-t-il du palmarès officiel ?
+4. La fiabilité joue-t-elle un rôle ? Quelle part des abandons vient de la mécanique (voiture) et quelle part des accidents (pilote) ?
 
 ### Périmètre
-- On compare les candidats aux **propositions**, et non aux admis : l'acceptation d'une proposition dépend du choix du candidat, pas de la sélection.
-- On se concentre sur les filières où chaque profil postule réellement (par exemple BTS, IFSI et EFTS pour les bacs professionnels ; BUT, BTS et IFSI pour les bacs technologiques ; BTS et BUT pour étudier le désavantage des bacs généraux). Les boursiers sont étudiés dans toutes les filières.
-- On exclut les formations où l'effectif d'un profil est trop faible (moins de 5 candidats) pour que les tests restent valides.
-- Pour l'origine géographique, les académies de Paris, Créteil et Versailles sont regroupées (colonne prévue à cet effet dans le jeu de données).
+- On étudie la performance par la **position finale** (ou un score dérivé, comparable entre époques), plutôt que les points : le barème des points a changé plusieurs fois depuis 1950.
+- Une « voiture » est définie comme le couple **écurie × saison** : une Ferrari de 2004 et une Ferrari de 2020 sont deux voitures différentes.
+- Les abandons mécaniques sont traités à part, car ils ne disent rien du pilote.
+- On exclut les pilotes et les écuries avec trop peu de courses pour que leur effet soit estimé de façon fiable (seuil à fixer).
 
-### Premiers constats (descriptifs, sans test de significativité)
-Ratio `R = part dans les propositions / part dans les candidats`.
+## Méthodologie envisagée
 
-**Par filière**
-| Filière | R bac général | R bac techno | R bac pro | Lecture |
-|---|---|---|---|---|
-| BTS | 0,95 | 0,95 | 1,11 | les bacs pro sont favorisés (quota) |
-| BUT | 0,98 | 1,09 | 0,31 | les bacs techno sont favorisés (quota), les bacs pro très désavantagés |
-| IFSI | 1,35 | 0,89 | 0,63 | les bacs pro sont désavantagés dans une filière qui leur est ouverte |
-| Licence_Las | 1,05 | 0,53 | 0,59 | les bacs techno et pro sont désavantagés |
-
-**Bacheliers généraux désavantagés** dans certaines formations techniques : BTS Prothésiste dentaire (R = 0,32), BTS Métiers de la mode-vêtements (0,64), BTS Maintenance des véhicules (0,68), BUT Information-communication parcours publicité (0,70), BTS CIEL (0,77).
-
-**Par région**
-- **Île-de-France** : région la plus défavorable aux bacs techno et pro (R = 0,78 et 0,79 toutes filières), en particulier en licence (R bac techno = 0,63, contre 0,82 à 0,91 dans la plupart des régions). C'est aussi la seule région où les boursiers sont légèrement désavantagés (R = 0,92).
-- **BTS** : l'avantage des bacs pro varie fortement selon la région (R = 1,27 en Hauts-de-France, 1,05 en Centre-Val de Loire). Le R des bacs généraux va de 0,74 (La Réunion) et 0,75 (Normandie) à 1,04 (Centre-Val de Loire).
-- **BUT** : résultats homogènes dans toutes les régions (R bac techno entre 1,09 et 1,17), cohérent avec un quota national appliqué uniformément. Le BUT peut servir de **groupe témoin**.
-- **Recrutement local** : en licence, 77 % des admis néo-bacheliers viennent de la même académie en province, 81 % en Île-de-France (3 académies regroupées) et 88 % en outre-mer. La part atteint 85 à 91 % en PASS et 84 à 95 % en BTS.
-
-### Méthodologie envisagée
-- **Indicateur :** ratio de représentation `R` (R = 1 : égalité ; R < 1 : profil désavantagé ; R > 1 : profil favorisé), calculé par formation, filière et région. L'étape intermédiaire des candidats classés permet de suivre l'entonnoir candidats → classés → propositions.
-- **Tests :** χ² d'indépendance et tests de proportions, au global, par filière, par région et par formation.
-- **Régression linéaire multiple :** expliquer R par les caractéristiques des formations (filière, sélectivité, statut, tension, présence d'un quota, région en variable catégorielle), puis repérer les formations dont l'écart au ratio attendu est significatif (outil de diagnostic).
-- **ANOVA / Kruskal-Wallis :** comparer R entre filières, entre établissements publics et privés, et entre régions (ou Île-de-France / province / outre-mer).
-- **Visualisation :** carte de France des ratios R par profil et par filière (par région ou à partir des coordonnées GPS).
+- **Analyse exploratoire :** domination des écuries par saison, écarts entre coéquipiers, carrières de pilotes passés par plusieurs écuries, part des abandons mécaniques au fil du temps.
+- **Régression linéaire à effets fixes (modèle principal) :** `performance = effet pilote + effet voiture (écurie × saison) + erreur`. Les transferts entre écuries rendent les deux effets identifiables.
+- **Décomposition de la variance (ANOVA) :** part de la variance des résultats expliquée par la voiture, par le pilote, et résidu (chance, incidents de course). Calcul global, puis par époque.
+- **Comparaison entre coéquipiers :** tests appariés (test de Student ou de Wilcoxon) sur les écarts en qualification et en course.
+- **Validation :** confronter le classement « pilote seul » au palmarès (titres, victoires), et comparer les ordres de grandeur à la littérature : Bell et al. (2016) ont mené une analyse comparable et conclu que l'écurie pèse beaucoup plus que le pilote. Les chiffres de cet article restent à vérifier.
 
 ### Démonstration prévue
-On choisit une formation ou un filtre (filière, région, statut). L'outil affiche l'entonnoir par profil, le ratio R, le résultat du test (écart significatif ou non), la position de la formation par rapport au ratio prédit par la régression, et la carte correspondante.
+**« Et si… ? »** : on choisit un pilote et une voiture, par exemple Verstappen dans la Williams de 2024 ou Alonso dans la Red Bull de 2023. Le modèle combine l'effet du pilote et l'effet de la voiture pour prédire la position moyenne, puis la compare aux résultats réels des deux.
 
 ### Limites connues
-- Le niveau scolaire des candidats n'est pas disponible (les mentions au bac ne sont connues que pour les admis) : un écart peut venir d'une différence de dossier ou de prérequis et ne prouve pas une discrimination.
-- Les données comptent des vœux, pas des individus : un même candidat apparaît dans chaque formation où il postule, et les bacheliers généraux font plus de vœux.
-- Les populations comparées diffèrent légèrement (candidats néo-bacheliers en phase principale d'un côté, propositions aux candidats en terminale de l'autre).
-- Les DROM et la Corse comptent peu de formations (47 à 231) : leurs ratios sont fragiles et doivent être interprétés avec prudence ou regroupés.
-- Une seule session (2023) : on ne peut pas mesurer l'évolution des écarts dans le temps. Les sessions 2018 à 2022, disponibles sur data.gouv.fr, permettraient d'étudier l'effet des quotas.
+- Les effets sont **relatifs** : un pilote n'est comparé qu'aux pilotes avec qui il a couru, directement ou par une chaîne de coéquipiers. Les comparaisons entre époques éloignées restent fragiles.
+- Les pilotes qui ne changent jamais d'écurie, ou peu, ont des effets mal séparés de ceux de leur voiture.
+- Une écurie peut favoriser un de ses deux pilotes (stratégie, matériel) : la voiture n'est alors pas tout à fait « la même ».
+- La position finale dépend aussi de la chance (accidents, voiture de sécurité, météo), qui reste dans le résidu.
 
 ## Oral
 
@@ -69,15 +66,16 @@ On choisit une formation ou un filtre (filière, région, statut). L'outil affic
 
 | Temps | Qui | Contenu | Interaction |
 |---|---|---|---|
-| 0–5 min | Personne 1 | Accroche, problématique, jeu de données, entonnoir candidats → classés → propositions, ratio R | **Quiz** : la salle devine le R d'un bac pro en BUT (réponse : 0,31) |
-| 5–10 min | Personne 2 | Méthode (χ², régression multiple, ANOVA / Kruskal-Wallis), résultats par filière, carte régionale | **« Devine la formation »** : R = 0,32 pour les bacs généraux → BTS Prothésiste dentaire |
-| 10–15 min | Personne 3 | Démo en direct, limites, conclusion | **Simulateur** : quelqu'un choisit une formation ou une région, on prédit R puis on révèle |
+| 0–5 min | Personne 1 | Accroche (« un champion gagne-t-il dans n'importe quelle voiture ? »), problématique, données, premiers constats | **Sondage** : la salle estime la part de la voiture en %, on garde sa réponse pour la fin |
+| 5–10 min | Personne 2 | Modèle à effets fixes, décomposition de la variance, évolution par époque, classement « pilote seul » | **« Qui est le vrai meilleur ? »** : la salle devine le n°1 une fois la voiture retirée |
+| 10–15 min | Personne 3 | Démo « Et si… ? », limites, conclusion, retour au sondage du début | **Simulateur** : la salle choisit le pilote et la voiture |
 
 ### Reste à faire
-1. **Modèle** : régression linéaire multiple (R expliqué par filière, sélectivité, statut, tension, quota, région) et ANOVA / Kruskal-Wallis. Ajouter la prédiction du modèle dans l'appli.
-2. **Appli de démo** : un premier prototype existe (`app.py`, voir ci-dessous).
-3. **Rapport** : introduction, analyse des données, méthodologie, résultats, analyse critique.
-4. **Slides** et script de chaque intervenant, avec une répétition chronométrée.
+1. **Analyse exploratoire** (notebook) et premiers constats chiffrés.
+2. **Modèle** : régression à effets fixes, décomposition de la variance, comparaison entre coéquipiers.
+3. **Appli de démo** « Et si… ? » : on réutilise le squelette Streamlit et le thème Carbon du prototype Parcoursup.
+4. **Rapport** : introduction, analyse des données, méthodologie, résultats, analyse critique.
+5. **Slides** et script de chaque intervenant, avec une répétition chronométrée.
 
 ## Exécution
 
@@ -87,27 +85,12 @@ Prérequis : Python 3.11 ou plus.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-jupyter notebook analyse.ipynb
+python telecharger_donnees.py   # seulement si data/f1/ est vide ou pour mettre à jour
 ```
-
-### Application de démonstration
-
-```bash
-streamlit run app.py
-```
-
-Trois onglets :
-- **Quiz** : 6 questions, on devine le ratio R d'un profil dans une filière, puis l'appli révèle la vraie valeur et compte les points.
-- **Explorer** : on filtre par filière, spécialité, région et statut. L'appli affiche R par profil, un test du χ² (profil contre les autres candidats, avec le V de Cramér) et l'entonnoir de sélection.
-- **Carte** : R par région pour un profil et une filière.
-
-Le design reprend l'**IBM Carbon Design System** ([carbondesignsystem.com](https://carbondesignsystem.com/)) : les couleurs du thème « White », la police IBM Plex Sans, et les palettes catégorielle et divergente « Red–Cyan » pour les graphiques. Aucun logo ni marque IBM n'est utilisé.
 
 ### Contenu du dépôt
-- `fr-esr-parcoursup_2023.csv` : jeu de données Parcoursup 2023 (data.gouv.fr).
-- `data/regions.geojson` : contours simplifiés des régions de France métropolitaine ([france-geojson](https://github.com/gregoiredavid/france-geojson)), utilisés pour les cartes.
-- `analyse.ipynb` : analyse exploratoire (entonnoir de sélection, ratio `R` par filière, tests du χ², bacheliers généraux en BTS/BUT, analyse par région, cartes).
-- `parcoursup.py` : chargement des données et calcul des indicateurs (R, entonnoir, test du χ²), partagés avec l'appli.
-- `app.py` : application Streamlit de démonstration.
-- `.streamlit/config.toml` : thème de l'appli (tokens Carbon).
+- `data/f1/` : CSV du jeu de données Kaggle (sauf `lap_times.csv`).
+- `telecharger_donnees.py` : télécharge et extrait le jeu de données depuis Kaggle.
+- `.streamlit/config.toml` : thème des applis (tokens de l'IBM Carbon Design System).
+- `archive/parcoursup/` : **ancien sujet abandonné** (Parcoursup 2023 : notebook, prototype d'appli, README d'origine), gardé pour mémoire.
 - `requirements.txt` : dépendances Python.
