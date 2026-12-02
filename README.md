@@ -111,7 +111,7 @@ Score de course : position finale ramenée entre 0 (dernier) et 1 (vainqueur). L
 1. ~~Analyse exploratoire~~ : fait (`analyse.ipynb`).
 2. ~~Modèle~~ : fait (`modele.ipynb`).
 3. ~~Appli de démo~~ : faite (`demo/index.html`, cinq étapes animées qui suivent le déroulé de l'oral).
-4. ~~Rapport~~ : fait (document partagé, exportable en PDF ou Word).
+4. ~~Rapport~~ : fait (`rapport/rapport.md`, version en ligne exportable en PDF ou Word).
 5. **Slides** et script de chaque intervenant, avec une répétition chronométrée.
 
 ## Exécution
@@ -146,6 +146,7 @@ Le design et les animations reprennent l'IBM Carbon Design System : couleurs, po
 - `modele.ipynb` : le modèle (estimation, test F, décomposition par époque, classement des pilotes, robustesse, bootstrap, validation hors échantillon, « Et si… ? »).
 - `construire_demo.py` : estime les modèles et génère `demo/index.html` à partir du gabarit `demo/template.html`.
 - `demo/` : application de démonstration autonome (HTML, CSS et JavaScript, sans dépendance).
+- `rapport/` : rapport écrit (`rapport.md`) et ses figures.
 - `carbon.py` : couleurs et style des graphiques (IBM Carbon Design System).
 - `assets/fonts/` : police IBM Plex Sans (licence OFL) utilisée par les graphiques.
 - `telecharger_donnees.py` : télécharge et extrait le jeu de données depuis Kaggle.
