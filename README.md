@@ -133,7 +133,7 @@ python construire_demo.py        # régénère demo/index.html à partir du mod�
 Pour la démo, ouvrir `demo/index.html` dans un navigateur : aucune installation ni connexion n'est nécessaire. On passe d'une étape à l'autre avec les flèches ← → du clavier.
 
 ### Application de démonstration
-Huit écrans plein écran, dans l'ordre de l'oral. Chacun indique son numéro et l'orateur :
+Huit écrans plein écran, dans l'ordre de l'oral :
 1. **Accueil** : la question et les chiffres du jeu de données.
 2. **Sondage** : la salle estime la part de la voiture avec le curseur, puis on révèle la réponse du modèle (79 %) et le détail par époque.
 3. **La méthode** : l'entonnoir de nettoyage (26 759 → 15 196 résultats, avec la raison de chaque retrait), la formule du modèle et les trois raisons de ce choix.
@@ -142,6 +142,8 @@ Huit écrans plein écran, dans l'ordre de l'oral. Chacun indique son numéro et
 6. **Confiance** : la comparaison de trois modèles sur des courses jamais vues, le R², le test F, l'incertitude d'une course et le contrôle par les titres.
 7. **Et si… ?** : on choisit un pilote et une voiture. Le marqueur glisse vers la position prédite, avec sa bande d'incertitude, face aux pilotes réels. Le bouton « Surprends-moi » tire un scénario au hasard.
 8. **Verdict** : la réponse (79 % / 21 %), la décision, les limites et les pistes d'amélioration.
+
+Sous chaque graphique, un encadré **« Sous le capot »** détaille les calculs (formules, filtres, tests) et la fonction du code qui les réalise. Dans le simulateur, le calcul est refait en direct pour le scénario affiché. L'en-tête suit la progression écran par écran. Le bouton soleil / lune (ou la touche T) bascule entre le thème sombre Gray 100 et le thème clair White de Carbon ; le choix est mémorisé.
 
 Tous les chiffres sont calculés par `construire_demo.py` à partir du modèle : aucun n'est saisi à la main.
 

@@ -137,6 +137,28 @@ def validation(perf: pd.DataFrame, m: f1.ModeleEffetsFixes, titres: pd.Series) -
             "places_autres": arrondi(c.loc[c["titres"] == 0, "effet_pilote"].mean() * 19, 1)}
 
 
+def robustesse(perf: pd.DataFrame) -> dict:
+    """Chiffres des encadrés de calcul : sensibilité aux choix et fiabilité des effets pilotes.
+
+    Reprend modele.ipynb, sections 6.1 et 6.2.
+    """
+    def part(data, **seuils):
+        return arrondi(f1.ModeleEffetsFixes(**seuils).ajuster(data).decomposition()["Part relative de la voiture"], 3)
+    variantes = [
+        {"nom": "Seuil pilote : 10 courses", "relative": part(perf, min_courses_pilote=10)},
+        {"nom": "Seuil pilote : 40 courses", "relative": part(perf, min_courses_pilote=40)},
+        {"nom": "Depuis 1990 seulement", "relative": part(perf[perf["year"] >= 1990])},
+        {"nom": "Sans les accidents", "relative": part(perf[perf["categorie"] == "Arrivé"])},
+    ]
+    # Fiabilité : le modèle estimé sur les courses paires puis impaires donne-t-il les mêmes effets pilotes ?
+    pair = f1.ModeleEffetsFixes().ajuster(perf[perf["round"] % 2 == 0]).effets_pilotes_
+    impair = f1.ModeleEffetsFixes().ajuster(perf[perf["round"] % 2 == 1]).effets_pilotes_
+    communs = pair.index.intersection(impair.index)
+    r = float(np.corrcoef(pair[communs], impair[communs])[0, 1])
+    return {"variantes": variantes, "r_moities": arrondi(r, 2), "spearman_brown": arrondi(2 * r / (1 + r), 2),
+            "pilotes_moities": len(communs)}
+
+
 def main() -> int:
     if not MODELE_HTML.exists():
         print(f"Gabarit introuvable : {MODELE_HTML}")
@@ -153,6 +175,7 @@ def main() -> int:
         "decomposition": decompositions(perf, modeles["tout"]),
         "methode": methode(partants, perf, modeles["tout"]),
         "validation": validation(perf, modeles["tout"], titres),
+        "robustesse": robustesse(perf),
         "periodes": {cle: {"nom": nom, **export_modele(modeles[cle], titres)} for cle, (nom, _) in PERIODES.items()},
     }
     # Le gabarit contient le marqueur /*__DONNEES__*/null : on le remplace par les résultats en JSON

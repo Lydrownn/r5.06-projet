@@ -8,17 +8,25 @@
   Application de démonstration du mini-projet R5.06.
   Gabarit : construire_demo.py y insère les résultats du modèle (f1.py) à la place du marqueur de données.
   Design repris de l'IBM Carbon Design System (https://carbondesignsystem.com/) :
-  - couleurs : tokens du thème Gray 100 (sombre), https://carbondesignsystem.com/elements/color/tokens/,
+  - couleurs : tokens des thèmes Gray 100 (sombre, par défaut) et White (clair, bouton ou touche T), https://carbondesignsystem.com/elements/color/tokens/,
     et palette catégorielle du thème sombre, https://carbondesignsystem.com/data-visualization/color-palettes/ ;
   - typographie : IBM Plex Sans (licence OFL, fichiers dans assets/fonts/), styles « expressive » de Carbon
     (display et fluid-display, https://carbondesignsystem.com/elements/typography/type-sets/) ;
+  - en-tête : composants UI Shell et Progress indicator de Carbon
+    (https://carbondesignsystem.com/components/progress-indicator/usage/) ;
+  - encadrés de calcul : composant Code snippet de Carbon, police IBM Plex Mono (OFL) ;
   - mise en page : grille 2x de Carbon (16 colonnes, https://carbondesignsystem.com/elements/2x-grid/overview/),
     rendue visible en fond, à la manière des mises en page éditoriales du style typographique international ;
   - animations : durées et courbes de Carbon Motion (https://carbondesignsystem.com/elements/motion/overview/).
 -->
+<script>
+  // Thème mémorisé d'une visite à l'autre ; sombre par défaut
+  try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+</script>
 <style>
 @font-face { font-family: "IBM Plex Sans"; font-weight: 300; src: url("../assets/fonts/IBMPlexSans-Light.ttf") format("truetype"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../assets/fonts/IBMPlexSans-Regular.ttf") format("truetype"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("../assets/fonts/IBMPlexMono-Regular.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../assets/fonts/IBMPlexSans-SemiBold.ttf") format("truetype"); }
 
 :root {
@@ -32,9 +40,12 @@
   --button-secondary: #6f6f6f; --button-secondary-hover: #5e5e5e;
   --background-hover: rgba(141, 141, 141, .16); --focus: #ffffff;
   --support-success: #42be65; --support-info: #4589ff;
-  --shell: #161616; --shell-text: #c6c6c6; --shell-hover: #2c2c2c;
+  --shell-bg: rgba(22, 22, 22, .92); --grid-line: rgba(244, 244, 244, .04);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 11 3 6l.7-.7L8 9.6l4.3-4.3.7.7z' fill='%23f4f4f4'/%3E%3C/svg%3E");
   /* Palette catégorielle Carbon, thème sombre : Purple 60, Teal 40, Magenta 40, Cyan 40 */
   --voiture: #8a3ffc; --pilote: #08bdba; --magenta: #ff7eb6; --cyan: #33b1ff;
+  --voiture-voile: rgba(138, 63, 252, .18); --voiture-halo: rgba(138, 63, 252, .55); --voiture-halo-0: rgba(138, 63, 252, 0);
+  --on-pilote: #161616;
   /* Grille 2x : marge et gouttière (32 px) */
   --gutter: 32px;
   /* Carbon Motion */
@@ -45,46 +56,75 @@
   --entrance-expressive: cubic-bezier(0, 0, 0.3, 1);
   --exit-productive: cubic-bezier(0.2, 0, 1, 0.9);
 }
+/* Mode clair : Carbon, thème White, et palette catégorielle du thème clair (Purple 70, Teal 50, Magenta 70, Cyan 50) */
+:root[data-theme="light"] {
+  --background: #ffffff; --layer-01: #f4f4f4; --layer-02: #ffffff; --layer-accent-01: #e0e0e0;
+  --border-subtle: #c6c6c6; --border-strong: #8d8d8d; --border-inverse: #161616;
+  --text-primary: #161616; --text-secondary: #525252; --text-helper: #6f6f6f; --text-placeholder: #a8a8a8;
+  --text-on-color: #ffffff; --text-inverse: #ffffff;
+  --interactive: #0f62fe; --link-primary: #0f62fe;
+  --button-secondary: #393939; --button-secondary-hover: #474747;
+  --background-hover: rgba(141, 141, 141, .12); --focus: #0f62fe;
+  --support-success: #24a148; --support-info: #0043ce;
+  --shell-bg: rgba(255, 255, 255, .92); --grid-line: rgba(22, 22, 22, .05);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 11 3 6l.7-.7L8 9.6l4.3-4.3.7.7z' fill='%23161616'/%3E%3C/svg%3E");
+  --voiture: #6929c4; --pilote: #009d9a; --magenta: #9f1853; --cyan: #1192e8;
+  --voiture-voile: rgba(105, 41, 196, .12); --voiture-halo: rgba(105, 41, 196, .45); --voiture-halo-0: rgba(105, 41, 196, 0);
+  --on-pilote: #ffffff;
+}
+.ico-moon { display: none; }
+:root[data-theme="light"] .ico-sun { display: none; }
+:root[data-theme="light"] .ico-moon { display: block; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--background); color: var(--text-primary);
   font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 20px; }
 button, select, input { font-family: inherit; }
 
-/* --- En-tête (UI Shell Carbon) --- */
-.shell { position: sticky; top: 0; z-index: 10; height: 48px; background: var(--shell); display: flex; align-items: stretch;
-  border-bottom: 1px solid var(--layer-accent-01); }
-.shell__nav { overflow-x: auto; scrollbar-width: none; }
-.shell__name { color: #f4f4f4; padding: 0 32px 0 16px; display: flex; align-items: center; font-size: 14px; white-space: nowrap; }
-.shell__name b { font-weight: 600; margin-right: 6px; }
-.shell__nav { display: flex; }
-.shell__item { position: relative; background: none; border: 0; color: var(--shell-text); padding: 0 16px; cursor: pointer;
-  font-size: 14px; transition: background var(--fast-02) var(--standard-productive), color var(--fast-02) var(--standard-productive); }
-.shell__item:hover { background: var(--shell-hover); color: #f4f4f4; }
-.shell__item::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--interactive);
-  transform: scaleX(0); transition: transform var(--moderate-02) var(--standard-productive); }
-.shell__item[aria-current="true"] { color: #f4f4f4; }
-.shell__item[aria-current="true"]::after { transform: scaleX(1); }
-.shell__item:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.shell__hint { margin-left: auto; color: #8d8d8d; font-size: 12px; padding: 0 16px; display: flex; align-items: center; }
-.progress { position: sticky; top: 48px; z-index: 9; height: 2px; background: var(--layer-01); }
-.progress__bar { height: 100%; background: var(--interactive); width: 0; transition: width var(--slow-01) var(--standard-expressive); }
+/* --- En-tête : UI Shell + Progress indicator de Carbon --- */
+.shell { position: sticky; top: 0; z-index: 10; height: 64px; display: flex; align-items: stretch; gap: 24px; padding: 0 var(--gutter);
+  background: var(--shell-bg); backdrop-filter: blur(8px); border-bottom: 1px solid var(--layer-accent-01); }
+.shell__brand { display: flex; flex-direction: column; justify-content: center; white-space: nowrap; min-width: 0; }
+.shell__code { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-helper); }
+.shell__title { font-size: 16px; line-height: 22px; color: var(--text-primary); }
+.shell__title span { color: var(--pilote); } .shell__title em { font-style: normal; color: var(--voiture); }
+/* Progress indicator : une étape = trait supérieur + icône + libellé */
+.steps { flex: 1; display: flex; gap: 2px; min-width: 0; margin: 0 8px; }
+.steps button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 0; background: none; border: 0; cursor: pointer;
+  border-top: 2px solid var(--border-subtle); color: var(--text-helper); font-size: 14px; text-align: left;
+  transition: border-color var(--moderate-01) var(--standard-productive), color var(--fast-02) var(--standard-productive); }
+.steps button:hover { color: var(--text-primary); }
+.steps button:hover .steps__label { text-decoration: underline; text-underline-offset: 3px; }
+.steps button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.steps svg { flex: none; }
+.steps__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steps__n { font-variant-numeric: tabular-nums; margin-right: 4px; color: var(--text-helper); }
+.steps button.is-done, .steps button.is-current { border-top-color: var(--interactive); }
+.steps button.is-done { color: var(--text-secondary); }
+.steps button.is-current { color: var(--text-primary); }
+.steps button.is-current .steps__label { font-weight: 600; }
+.shell__right { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.shell__count { font-size: 14px; color: var(--text-secondary); font-variant-numeric: tabular-nums; margin-right: 8px; }
+.icon-btn { width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--text-primary);
+  transition: background var(--fast-02) var(--standard-productive); }
+.icon-btn:hover { background: var(--background-hover); }
+.icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.icon-btn[disabled] { color: var(--text-placeholder); cursor: not-allowed; background: none; }
 
 /* --- Sections : une diapositive plein écran par étape --- */
 /* Grille 2x de Carbon (16 colonnes) tracée en fond, comme les lignes de construction d'une affiche suisse */
-body::before { content: ""; position: fixed; inset: 48px 0 0; pointer-events: none; z-index: 0;
-  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / 16 - 1px), rgba(244, 244, 244, .04) calc(100% / 16 - 1px), rgba(244, 244, 244, .04) calc(100% / 16)); }
-main { position: relative; z-index: 1; max-width: 1584px; margin: 0 auto; padding: 32px var(--gutter) 48px; min-height: calc(100vh - 50px - 49px); }
+body::before { content: ""; position: fixed; inset: 64px 0 0; pointer-events: none; z-index: 0;
+  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / 16 - 1px), var(--grid-line) calc(100% / 16 - 1px), var(--grid-line) calc(100% / 16)); }
+main { position: relative; z-index: 1; max-width: 1584px; margin: 0 auto; padding: 32px var(--gutter) 48px; min-height: calc(100vh - 65px - 49px); }
 .step { display: none; position: relative; }
 /* Numéro de chapitre géant, en filigrane (fluid-display-04 de Carbon : 156 px au plus) */
 .step::before { content: attr(data-num); position: absolute; right: -8px; top: -40px; z-index: -1; pointer-events: none;
   font-size: clamp(120px, 16vw, 260px); line-height: 1; font-weight: 300; letter-spacing: -6px; font-variant-numeric: tabular-nums;
   color: transparent; -webkit-text-stroke: 1px var(--layer-accent-01); }
-/* Ligne de chapitre : « 03 — La méthode ·  Orateur 1 » */
+/* Ligne de chapitre : « 03 La méthode » */
 .chapter { display: flex; align-items: center; gap: 16px; margin: 0 0 24px; font-size: 12px; line-height: 16px; letter-spacing: .32px;
   color: var(--text-helper); text-transform: uppercase; }
 .chapter::after { content: ""; flex: 1; height: 1px; background: var(--layer-accent-01); }
 .chapter b { color: var(--text-primary); font-weight: 600; }
-.speaker { order: 2; text-transform: none; border: 1px solid var(--border-strong); border-radius: 12px; padding: 1px 10px; color: var(--text-secondary); }
 .step.is-active { display: block; animation: step-in var(--moderate-02) var(--entrance-expressive); }
 @keyframes step-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
@@ -120,6 +160,7 @@ main { position: relative; z-index: 1; max-width: 1584px; margin: 0 auto; paddin
 .btn--ghost { background: transparent; color: var(--link-primary); }
 .btn--ghost:hover { background: var(--background-hover); }
 .btn[disabled] { background: #525252; color: #8d8d8d; cursor: not-allowed; }
+:root[data-theme="light"] .btn[disabled] { background: #c6c6c6; color: #8d8d8d; }
 .btn .arrow { transition: transform var(--moderate-01) var(--standard-productive); }
 .btn:hover .arrow { transform: translateX(4px); }
 .actions { display: flex; gap: 1px; flex-wrap: wrap; margin-top: 24px; }
@@ -134,8 +175,7 @@ main { position: relative; z-index: 1; max-width: 1584px; margin: 0 auto; paddin
 
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .field label { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); }
-.select { appearance: none; height: 40px; padding: 0 40px 0 16px; background: var(--layer-01)
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 11 3 6l.7-.7L8 9.6l4.3-4.3.7.7z' fill='%23f4f4f4'/%3E%3C/svg%3E") no-repeat right 12px center;
+.select { appearance: none; height: 40px; padding: 0 40px 0 16px; background: var(--layer-01) var(--chevron) no-repeat right 12px center;
   border: 0; border-bottom: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; cursor: pointer; width: 100%;
   transition: background-color var(--fast-02) var(--standard-productive); }
 .select:hover { background-color: var(--background-hover); }
@@ -197,7 +237,7 @@ main { position: relative; z-index: 1; max-width: 1584px; margin: 0 auto; paddin
 .stack > div { height: 100%; width: 0; display: flex; align-items: center; justify-content: center; color: var(--text-on-color);
   font-size: 12px; white-space: nowrap; overflow: hidden; transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
 .stack > div + div { border-left: 2px solid var(--background); }
-.stack > .on-light { color: var(--text-inverse); }
+.stack > .on-light { color: var(--on-pilote); }
 .guess-line { position: absolute; top: -8px; bottom: -8px; width: 0; border-left: 2px dashed var(--text-primary); left: 0;
   transition: left var(--slow-02) var(--standard-expressive); pointer-events: none; }
 .guess-tag { position: absolute; top: -28px; transform: translateX(-50%); font-size: 12px; white-space: nowrap; background: var(--text-primary);
@@ -219,7 +259,7 @@ main { position: relative; z-index: 1; max-width: 1584px; margin: 0 auto; paddin
 .marker__dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--background); margin: 0 auto; }
 .marker--model .marker__dot { width: 24px; height: 24px; background: var(--voiture); border: 3px solid var(--background); box-shadow: 0 0 0 1px var(--voiture); }
 .marker--model .marker__dot.pulse { animation: pulse var(--slow-02) var(--standard-expressive); }
-@keyframes pulse { 0% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 0 rgba(138, 63, 252, .55); } 100% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 18px rgba(138, 63, 252, 0); } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 0 var(--voiture-halo); } 100% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 18px var(--voiture-halo-0); } }
 .marker__label { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
 .marker__label--up { bottom: 26px; } .marker__label--down { top: 22px; }
 .marker--model .marker__label { color: var(--text-primary); font-weight: 600; bottom: 62px; }
@@ -280,7 +320,7 @@ footer a { color: var(--link-primary); }
   transition: grid-template-columns var(--slow-02) var(--standard-expressive); }
 .duel > div { display: flex; flex-direction: column; justify-content: space-between; padding: 16px 20px; overflow: hidden; }
 .duel__v { background: var(--voiture); color: var(--text-on-color); }
-.duel__p { background: var(--pilote); color: var(--text-inverse); }
+.duel__p { background: var(--pilote); color: var(--on-pilote); }
 .duel .big { font-size: clamp(56px, 6vw, 112px); line-height: 1; font-weight: 300; letter-spacing: -3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .duel .lab { font-size: 14px; }
 .decision { border-left: 3px solid var(--border-inverse); padding: 4px 0 4px 24px; margin: 0 0 28px; max-width: 80rem; }
@@ -291,14 +331,33 @@ footer a { color: var(--link-primary); }
 .list li::before { content: counter(l, decimal-leading-zero); color: var(--text-helper); font-variant-numeric: tabular-nums; }
 .list strong { color: var(--text-primary); font-weight: 400; }
 
+/* --- Encadrés « Sous le capot » : calculs et méthode, sous chaque graphique --- */
+.calc { margin-top: 40px; border-top: 1px solid var(--layer-accent-01); padding-top: 16px; }
+.calc__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.calc__head h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .16px; }
+.calc__head code { font-size: 12px; color: var(--text-helper); }
+.calc__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1px; background: var(--layer-accent-01); border: 1px solid var(--layer-accent-01); }
+.calc__item { background: var(--background); padding: 16px; }
+.calc__k { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-helper); margin-bottom: 8px; }
+.calc__f { display: block; background: var(--layer-01); padding: 10px 12px; margin: 0 0 10px; overflow-x: auto; white-space: pre-wrap;
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-size: 13px; line-height: 20px; color: var(--text-primary); }
+.calc__f b { font-weight: 400; color: var(--cyan); }
+.calc__item p { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+code, .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+
 /* Bande d'incertitude du simulateur (±1 écart-type des résidus) */
-.band { position: absolute; top: 59px; height: 32px; background: rgba(138, 63, 252, .18); border-left: 1px dashed var(--voiture); border-right: 1px dashed var(--voiture);
+.band { position: absolute; top: 59px; height: 32px; background: var(--voiture-voile); border-left: 1px dashed var(--voiture); border-right: 1px dashed var(--voiture);
   transition: left var(--slow-02) var(--standard-expressive), width var(--slow-02) var(--standard-expressive); }
 
 @media (max-width: 900px) {
   .cards, .kpis, .cols-2 { grid-template-columns: 1fr; } .formula { white-space: normal; }
   .stats { grid-template-columns: repeat(2, 1fr); } .split, .grid-3, .equation { grid-template-columns: 1fr; }
-  .display { font-size: 42px; line-height: 50px; } .shell__hint { display: none; } .shell__name { padding-right: 8px; }
+  .display { font-size: 42px; line-height: 50px; } .shell__code, .shell__count { display: none; }
+}
+/* Écran étroit : seul l'écran en cours garde son libellé dans le Progress indicator */
+@media (max-width: 1440px) {
+  .steps button { flex: 0 0 auto; } .steps button.is-current { flex: 1; }
+  .steps button:not(.is-current) .steps__label { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
@@ -307,15 +366,25 @@ footer a { color: var(--link-primary); }
 </head>
 <body>
 <header class="shell">
-  <div class="shell__name"><b>R5.06</b> Formule 1</div>
-  <nav class="shell__nav" id="nav" aria-label="Étapes"></nav>
-  <div class="shell__hint">Naviguer avec ← →</div>
+  <div class="shell__brand"><span class="shell__code">R5.06 · Formule 1, 1950-2024</span>
+    <span class="shell__title">Le <span>pilote</span> ou la <em>voiture</em> ?</span></div>
+  <nav class="steps" id="nav" aria-label="Écrans de la présentation"></nav>
+  <div class="shell__right">
+    <button class="icon-btn" id="theme" aria-label="Passer en mode clair" title="Mode clair / sombre">
+      <svg class="ico-sun" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 1a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM7.5 1h1v2h-1zm0 12h1v2h-1zM1 7.5h2v1H1zm12 0h2v1h-2zM3.1 3.8l.7-.7 1.4 1.4-.7.7zm7.7 7.7.7-.7 1.4 1.4-.7.7zM3.1 12.2l1.4-1.4.7.7-1.4 1.4zm7.7-7.7 1.4-1.4.7.7-1.4 1.4z"/></svg>
+      <svg class="ico-moon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M6.2 2.4A5.6 5.6 0 0 0 13.6 9.8 5.6 5.6 0 1 1 6.2 2.4zM5 3.9a4.6 4.6 0 1 0 7.1 7.1A6.6 6.6 0 0 1 5 3.9z"/></svg>
+    </button>
+    <span class="shell__count" id="shell-count"></span>
+    <button class="icon-btn" id="precedent" aria-label="Écran précédent (←)" title="Écran précédent (←)">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M5 8l5-5 .7.7L6.4 8l4.3 4.3-.7.7z"/></svg></button>
+    <button class="icon-btn" id="suivant" aria-label="Écran suivant (→)" title="Écran suivant (→)">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M11 8l-5 5-.7-.7L9.6 8 5.3 3.7 6 3z"/></svg></button>
+  </div>
 </header>
-<div class="progress"><div class="progress__bar" id="progress"></div></div>
 
 <main>
-  <!-- 01. Accueil : contexte (orateur 1) -->
-  <section class="step" data-id="accueil" data-titre="Accueil" data-orateur="1">
+  <!-- 01. Accueil : contexte -->
+  <section class="step" data-id="accueil" data-titre="Accueil">
     <h1 class="display anim" style="--delay:60ms">Le <span class="pil">pilote</span><br>ou la <em>voiture</em> ?</h1>
     <p class="lead anim" style="--delay:120ms">« Un champion gagne dans n'importe quelle voiture. » Vrai ou faux ? Avec 75 saisons de résultats,
       un modèle statistique sépare, dans chaque course, ce qui revient au pilote et ce qui revient à sa voiture.</p>
@@ -325,8 +394,8 @@ footer a { color: var(--link-primary); }
     </div>
   </section>
 
-  <!-- 02. Sondage (orateur 1) -->
-  <section class="step" data-id="sondage" data-titre="Sondage" data-orateur="1">
+  <!-- 02. Sondage -->
+  <section class="step" data-id="sondage" data-titre="Sondage">
     <h2 class="heading-05 anim" style="--delay:40ms">Selon vous, quelle part du résultat d'un pilote revient à sa voiture ?</h2>
     <p class="helper anim" style="--delay:80ms">Le hasard de la course est retiré : on ne compare que ce qui vient de la voiture et ce qui vient du pilote.</p>
     <div class="slider anim" style="--delay:120ms">
@@ -350,11 +419,12 @@ footer a { color: var(--link-primary); }
           <div class="legend"><span style="--c:var(--voiture)">Voiture</span><span style="--c:var(--pilote)">Pilote</span><span style="--c:transparent;border-left:2px dashed var(--text-primary);padding-left:6px">Votre estimation</span></div>
         </div>
       </div>
+      <div data-calc-ici></div>
     </div>
   </section>
 
-  <!-- 03. La méthode : données, nettoyage, choix du modèle (orateur 1) -->
-  <section class="step" data-id="methode" data-titre="La méthode" data-orateur="1">
+  <!-- 03. La méthode : données, nettoyage, choix du modèle -->
+  <section class="step" data-id="methode" data-titre="La méthode">
     <h2 class="heading-05 anim" style="--delay:40ms">Des données brutes à un modèle qui sépare le pilote de la voiture</h2>
     <div class="split" style="grid-template-columns:1fr 1.1fr;margin-top:24px">
       <div>
@@ -379,8 +449,8 @@ footer a { color: var(--link-primary); }
     </div>
   </section>
 
-  <!-- 04. Le hasard recule (orateur 2) -->
-  <section class="step" data-id="hasard" data-titre="Le hasard recule" data-orateur="2">
+  <!-- 04. Le hasard recule -->
+  <section class="step" data-id="hasard" data-titre="Hasard">
     <h2 class="heading-05 anim" style="--delay:40ms">Les pannes ont presque disparu : les écarts entre voitures se voient mieux</h2>
     <p class="helper anim" style="--delay:80ms">Issue des départs, par décennie. Une panne ne dit rien du pilote : on l'exclut de la mesure de performance.</p>
     <div class="split" style="grid-template-columns: 1fr 2.4fr">
@@ -396,8 +466,8 @@ footer a { color: var(--link-primary); }
     </div>
   </section>
 
-  <!-- 05. Qui est le meilleur ? (orateur 2) -->
-  <section class="step" data-id="classement" data-titre="Qui est le meilleur ?" data-orateur="2">
+  <!-- 05. Qui est le meilleur ? -->
+  <section class="step" data-id="classement" data-titre="Classement">
     <h2 class="heading-05 anim" style="--delay:40ms">Une fois la voiture retirée, qui est le meilleur pilote ?</h2>
     <div class="switcher anim" style="--delay:80ms" id="classement-periode"></div>
     <p class="helper anim" style="--delay:120ms">Votre pronostic pour la 1re place :</p>
@@ -411,11 +481,12 @@ footer a { color: var(--link-primary); }
       <div class="legend"><span style="--c:var(--voiture)">Champion du monde</span><span style="--c:var(--pilote)">Jamais champion</span></div>
       <p class="helper" style="margin-top:16px">Places gagnées par rapport à un pilote moyen dans la même voiture, sur une grille de 20 (au moins 50 courses).
         Deux pilotes voisins ne sont pas significativement différents (bootstrap, modele.ipynb).</p>
+      <div data-calc-ici></div>
     </div>
   </section>
 
-  <!-- 06. Peut-on lui faire confiance ? précision et comparaison de modèles (orateur 2) -->
-  <section class="step" data-id="confiance" data-titre="Confiance" data-orateur="2">
+  <!-- 06. Peut-on lui faire confiance ? précision et comparaison de modèles -->
+  <section class="step" data-id="confiance" data-titre="Confiance">
     <h2 class="heading-05 anim" style="--delay:40ms">Peut-on faire confiance au modèle ?</h2>
     <div class="split" style="grid-template-columns:1.1fr 1fr;margin-top:24px">
       <div>
@@ -436,8 +507,8 @@ footer a { color: var(--link-primary); }
     </div>
   </section>
 
-  <!-- 07. Et si… ? simulateur et tirage aléatoire (orateur 3) -->
-  <section class="step" data-id="etsi" data-titre="Et si… ?" data-orateur="3">
+  <!-- 07. Et si… ? simulateur et tirage aléatoire -->
+  <section class="step" data-id="etsi" data-titre="Et si… ?">
     <h2 class="heading-05 anim" style="--delay:40ms">Et si… ? N'importe quel pilote dans n'importe quelle voiture</h2>
     <div class="switcher anim" style="--delay:80ms" id="etsi-periode"></div>
     <div class="grid-3 anim" style="--delay:120ms">
@@ -468,8 +539,8 @@ footer a { color: var(--link-primary); }
       Points gris : pilotes qui ont vraiment conduit cette voiture (position moyenne réelle).</p>
   </section>
 
-  <!-- 08. Verdict : réponse, décision, limites (orateur 3) -->
-  <section class="step" data-id="verdict" data-titre="Verdict" data-orateur="3">
+  <!-- 08. Verdict : réponse, décision, limites -->
+  <section class="step" data-id="verdict" data-titre="Verdict">
     <h2 class="heading-05 anim" style="--delay:40ms">Non, un champion ne gagne pas dans n'importe quelle voiture</h2>
     <div class="duel anim" style="--delay:120ms" id="duel">
       <div class="duel__v"><span class="lab">Voiture</span><span class="big"><span id="d-v">0</span>&nbsp;%</span></div>
@@ -551,11 +622,10 @@ document.addEventListener("mousemove", e => {
 const etapes = $$(".step");
 const quandEntree = {};       // identifiant d'écran (data-id) -> fonction appelée à chaque entrée
 const deux = n => String(n).padStart(2, "0");
-// Numéro de chapitre en filigrane et ligne « 03 — La méthode · Orateur 1 » en tête de chaque écran
+// Numéro de chapitre en filigrane et ligne « 03 La méthode » en tête de chaque écran
 etapes.forEach((s, i) => {
   s.dataset.num = deux(i + 1);
-  s.insertAdjacentHTML("afterbegin", `<p class="chapter anim"><b>${deux(i + 1)}</b> ${s.dataset.titre}
-    <span class="speaker">Orateur ${s.dataset.orateur}</span></p>`);
+  s.insertAdjacentHTML("afterbegin", `<p class="chapter anim"><b>${deux(i + 1)}</b> ${s.dataset.titre}</p>`);
 });
 let courante = -1;
 
@@ -565,15 +635,42 @@ function aller(i) {
   etapes.forEach((s, k) => s.classList.toggle("is-active", k === i));
   $$(".anim", etapes[i]).forEach(el => el.classList.remove("is-in"));
   requestAnimationFrame(() => requestAnimationFrame(() => $$(".anim", etapes[i]).forEach(el => el.classList.add("is-in"))));
-  $$(".shell__item").forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
-  $("#progress").style.width = ((i + 1) / etapes.length * 100) + "%";
+  majEntete(i);
   courante = i;
   history.replaceState(null, "", "#" + (i + 1));
   window.scrollTo({ top: 0, behavior: reduit ? "auto" : "smooth" });
   const id = etapes[i].dataset.id;
   if (quandEntree[id]) quandEntree[id]();
 }
-$("#nav").innerHTML = etapes.map((s, i) => `<button class="shell__item" data-aller="${i}">${deux(i + 1)} ${s.dataset.titre}</button>`).join("");
+// Icônes du Progress indicator de Carbon : à venir, en cours, terminé
+const ICONES_ETAPE = {
+  avenir: `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor"/></svg>`,
+  courant: `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--interactive)"/><circle cx="8" cy="8" r="3.5" fill="var(--interactive)"/></svg>`,
+  fait: `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--interactive)"/><path d="m6.9 10.3-2.2-2.2.7-.7 1.5 1.5 3.4-3.4.7.7z" fill="var(--interactive)"/></svg>`,
+};
+$("#nav").innerHTML = etapes.map((s, i) => `<button data-aller="${i}" title="${deux(i + 1)} ${s.dataset.titre}">
+  <span class="steps__icon"></span><span class="steps__label"><span class="steps__n">${deux(i + 1)}</span>${s.dataset.titre}</span></button>`).join("");
+function majEntete(i) {
+  $$("#nav button").forEach((b, k) => {
+    const etat = k < i ? "fait" : k === i ? "courant" : "avenir";
+    b.classList.toggle("is-done", etat === "fait"); b.classList.toggle("is-current", etat === "courant");
+    b.setAttribute("aria-current", k === i ? "step" : "false");
+    $(".steps__icon", b).innerHTML = ICONES_ETAPE[etat];
+  });
+  $("#shell-count").textContent = `${deux(i + 1)} / ${deux(etapes.length)}`;
+  $("#precedent").disabled = i === 0; $("#suivant").disabled = i === etapes.length - 1;
+}
+// Bascule mode clair / sombre (touche T ou bouton de l'en-tête)
+function basculerTheme() {
+  const clair = document.documentElement.dataset.theme !== "light";
+  if (clair) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
+  $("#theme").setAttribute("aria-label", clair ? "Passer en mode sombre" : "Passer en mode clair");
+  try { localStorage.setItem("theme", clair ? "light" : "dark"); } catch (e) {}
+}
+$("#theme").addEventListener("click", basculerTheme);
+document.addEventListener("keydown", e => { if (!e.target.closest("input, select, textarea") && (e.key === "t" || e.key === "T")) basculerTheme(); });
+$("#precedent").addEventListener("click", () => aller(courante - 1));
+$("#suivant").addEventListener("click", () => aller(courante + 1));
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-aller]"); if (b) aller(+b.dataset.aller);
   if (e.target.closest("[data-suivant]")) aller(courante + 1);
@@ -650,9 +747,9 @@ function dessinerFiabilite() {
     const pts = f.map((r, i) => `${x(i)},${y(r[k])}`).join(" ");
     const dernier = f.at(-1);
     return `<polyline class="line" points="${pts}" stroke="${c}" data-serie="${si}"/>
-      ${f.map((r, i) => `<circle class="pt" cx="${x(i)}" cy="${y(r[k])}" r="5" fill="${c}" stroke="#161616" stroke-width="2"
+      ${f.map((r, i) => `<circle class="pt" cx="${x(i)}" cy="${y(r[k])}" r="5" fill="${c}" stroke="var(--background)" stroke-width="2"
          style="opacity:0;transition:opacity 240ms cubic-bezier(0,0,.3,1) ${400 + i * 60}ms, r 110ms" data-tip="${nom}, années ${r.decennie} : ${fr(r[k], 1)} % des départs"/>`).join("")}
-      <text x="${x(f.length - 1) + 12}" y="${y(dernier[k]) + 4}" fill="#f4f4f4" font-size="13">${nom} ${fr(dernier[k])} %</text>`;
+      <text x="${x(f.length - 1) + 12}" y="${y(dernier[k]) + 4}" fill="var(--text-primary)" font-size="13">${nom} ${fr(dernier[k])} %</text>`;
   }).join("");
   $("#chart-fiab").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Part des départs terminés et des pannes mécaniques par décennie">
     <g class="axis">${grille}${axeX}</g>${lignes}</svg>`;
@@ -690,8 +787,8 @@ $("#chips").addEventListener("click", e => {
 switcher($("#classement-periode"), OPTIONS_PERIODES, periodeClassement, v => { periodeClassement = v; preparerClassement(); });
 preparerClassement();
 
-const ICONE_OK = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#42be65"/><path d="m6.8 10.6-2.4-2.4.8-.8 1.6 1.6 3.8-3.8.8.8z" fill="#161616"/></svg>`;
-const ICONE_INFO = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#4589ff"/><path d="M7.4 7h1.2v4.5H7.4zM8 4.3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z" fill="#161616"/></svg>`;
+const ICONE_OK = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="var(--support-success)"/><path d="m6.8 10.6-2.4-2.4.8-.8 1.6 1.6 3.8-3.8.8.8z" fill="var(--background)"/></svg>`;
+const ICONE_INFO = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="var(--support-info)"/><path d="M7.4 7h1.2v4.5H7.4zM8 4.3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z" fill="var(--background)"/></svg>`;
 
 $("#classement-go").addEventListener("click", () => {
   const c = DATA.periodes[periodeClassement].classement.slice(0, 15);
@@ -772,6 +869,8 @@ function calculer() {
     + (meilleurReel !== null && !reels.some(r => r[0] === pilote)
       ? ` ${pos < meilleurReel ? "Mieux" : "Moins bien"} que le meilleur pilote réel de cette voiture (${fr(meilleurReel, 1)}e).` : "")
     + `<br><span class="helper">Une course isolée varie d'environ ±${fr(P.sigma_places)} places autour de cette moyenne.</span>`;
+  const live = $("#calc-live");
+  if (live) live.innerHTML = `α = ${signe(a, 3)}   γ = ${fr(g, 3)}<br>ŷ = ${fr(clip(a + g, 0, 1), 3)}<br>position = 1 + (1 − ${fr(clip(a + g, 0, 1), 3)}) × 19<br>         = <b>${fr(pos, 1)}</b>   σ = ±${fr(P.sigma_places, 1)} pl.`;
   dessinerPiste(pilote, pos, reels, P.sigma_places);
 }
 function dessinerPiste(pilote, pos, reels, sigma) {
@@ -884,6 +983,86 @@ quandEntree.verdict = () => {
     + `${fr(debut.relative * 100)}&nbsp;% dans les années 1950-1960, ${fr(hybride.relative * 100)}&nbsp;% à l'ère hybride. Pour gagner, une écurie doit d'abord `
     + `construire la meilleure voiture. Un pilote d'élite apporte 2 à 4 places : c'est décisif quand les voitures se tiennent, mais cela ne compense pas une voiture de milieu de grille.`;
 };
+
+// ---------- Encadrés « Sous le capot » : calculs et méthode de chaque écran ----------
+// Chaque entrée : [titre, formule ou code (HTML), explication]. Les nombres viennent de DATA.
+const pc = x => fr(x * 100) + " %", pc1 = x => fr(x * 100, 1) + " %";
+const TOUT = DATA.decomposition.at(-1), R = DATA.robustesse;
+const CALCULS = {
+  accueil: { code: "f1.py · charger_partants(), categorie()", items: [
+    ["Assemblage des tables", "results ⋈ races ⋈ drivers\n  ⋈ constructors ⋈ status",
+      "Les 14 CSV de l'API Ergast sont reliés par leurs identifiants (raceId, driverId, constructorId, statusId), comme une base relationnelle."],
+    ["Valeurs manquantes", 'pd.read_csv(..., na_values="\\N")',
+      "La base code les valeurs absentes par « \\N » : elles sont converties en NaN avant tout calcul."],
+    ["Statuts d'arrivée : 139 → 5", "« +1 Lap » → <b>Arrivé</b>\n« Collision » → <b>Accident</b>\n« Gearbox » → <b>Mécanique</b>",
+      "Chaque statut est rangé dans une catégorie : Arrivé, Accident, Mécanique, Non-partant ou Autre. Cette règle décide ce qui mesure le pilote."],
+  ]},
+  sondage: { code: "f1.py · ModeleEffetsFixes.decomposition()", items: [
+    ["Décomposition de la variance", `Var(score) = Var(γ) + Var(α)\n          + 2 Cov(α, γ) + Var(ε)\n= ${pc(TOUT.voiture)} + ${pc(TOUT.pilote)} ${TOUT.covariance < 0 ? "−" : "+"} ${pc(Math.abs(TOUT.covariance))} + ${pc(TOUT.hasard)}`,
+      "γ : effet voiture, α : effet pilote, ε : hasard. La variance des résultats se répartit exactement entre ces quatre termes."],
+    ["Part relative de la voiture", `Var(γ) / (Var(γ) + Var(α))\n= ${fr(TOUT.voiture * 100, 1)} / (${fr(TOUT.voiture * 100, 1)} + ${fr(TOUT.pilote * 100, 1)})\n= <b>${pc(TOUT.relative)}</b>`,
+      "On retire le hasard pour ne comparer que voiture et pilote : c'est la réponse directe à la question."],
+    ["Par époque", "for époque in EPOQUES:\n    modèle.ajuster(données[époque])",
+      `Le modèle est ré-estimé séparément sur chaque époque (de ${DATA.decomposition[0].pilotes} à ${Math.max(...DATA.decomposition.slice(0, -1).map(d => d.pilotes))} pilotes), d'où une part par période.`],
+  ]},
+  methode: { code: "f1.py · filtrer_connexe(), ModeleEffetsFixes.ajuster()", items: [
+    ["Score comparable entre courses", "score = 1 − (rang − 1) / (partants − 1)",
+      "1 pour le vainqueur, 0 pour le dernier : une 10e place sur 26 partants vaut mieux qu'une 10e place sur 12."],
+    ["Filtres répétés jusqu'à stabilité", "tant que des lignes sont retirées :\n  garder pilotes ≥ 20 courses\n  garder voitures ≥ 5 résultats",
+      "Retirer un pilote peut faire passer une voiture sous le seuil, et inversement : on boucle."],
+    ["Réseau connexe", "graphe pilotes ↔ voitures\nscipy.sparse.csgraph\n  .connected_components()",
+      "On ne compare que des pilotes reliés par une chaîne de coéquipiers : on garde la plus grande composante du graphe."],
+    ["Moindres carrés ordinaires", `β = (XᵀX)⁻¹ Xᵀ y\nX : ${fr(M.entonnoir.at(-1).n)} × ${fr(M.parametres)} (creuse)`,
+      "Une indicatrice par voiture et par pilote (un pilote de référence en moins, sinon colinéarité). Les effets pilotes sont ensuite centrés sur 0."],
+  ]},
+  hasard: { code: "construire_demo.py · fiabilite()", items: [
+    ["Tableau croisé", 'pd.crosstab(décennie, catégorie,\n            normalize="index") × 100',
+      "Pour chaque décennie, la part des départs terminés, en panne ou en accident. Chaque ligne fait 100 %."],
+    ["Pourquoi exclure les pannes", `pannes retirées : ${fr(M.mecanique)}\naccidents gardés`,
+      "Une panne vient de la voiture et ne dit rien du pilote. Un accident est souvent une erreur de pilotage : on le garde."],
+    ["Vérification", `sans les accidents :\npart voiture = <b>${pc(R.variantes.find(v => v.nom.includes("accidents")).relative)}</b>`,
+      "Si on retire aussi les accidents, la voiture pèse encore plus : le choix de les garder est prudent, il ne gonfle pas notre résultat."],
+  ]},
+  classement: { code: "f1.py · classement_pilotes() · modele.ipynb § 6", items: [
+    ["Effet en places", "places = α × 19",
+      "Une grille de 20 compte 19 écarts entre P1 et P20 : un effet α de +0,10 vaut environ 2 places face à un pilote moyen dans la même voiture."],
+    ["Seuil de classement", "courses ≥ 50",
+      "En dessous, l'effet d'un pilote repose sur trop peu de courses pour être classé."],
+    ["Fiabilité : deux moitiés", `r(courses paires, impaires) = ${fr(R.r_moities, 2)}\nSpearman-Brown : 2r / (1 + r) = ${fr(R.spearman_brown, 2)}`,
+      `Le modèle, estimé sur chaque moitié des courses (${R.pilotes_moities} pilotes communs), donne des effets cohérents, mais bruités.`],
+    ["Incertitude : bootstrap", "200 tirages des courses avec remise\n→ intervalle de confiance à 90 %",
+      "Sur l'ère hybride, Verstappen se détache. Les suivants ont des intervalles qui se chevauchent : ils sont indiscernables."],
+  ]},
+  confiance: { code: "f1.py · test_effet_pilote() · construire_demo.py · validation()", items: [
+    ["Découpage apprentissage / test", "20 % des courses tirées au hasard\n(graine 0) → test, 80 % → estimation",
+      "On met de côté des courses entières, que le modèle ne voit jamais pendant l'estimation."],
+    ["Mesures d'erreur", "erreur = moyenne |y − ŷ| × 19\nR² = 1 − Σ(y − ŷ)² / Σ(y − ȳ)²",
+      "L'erreur est en places sur une grille de 20. Un R² de 0 % correspond à prédire la moyenne pour tout le monde."],
+    ["Test F emboîté", `F = [(SCR_voiture − SCR_complet) / ${V.ddl1}]\n  / [SCR_complet / ${fr(V.ddl2)}]\n  = <b>${fr(V.F, 2)}</b>`,
+      `Compare « voiture seule » et « voiture + pilote ». ${V.ddl1} degrés de liberté, un par pilote ajouté. p ≈ 10<sup>${V.p_exposant}</sup> : le pilote compte.`],
+    ["Contrôle externe", `ρ de Spearman(effet pilote, titres)\n= <b>${fr(V.rho_titres, 2)}</b>`,
+      "Les titres de champion ne servent pas à l'estimation : s'ils concordent avec l'effet pilote, celui-ci mesure un vrai talent."],
+  ]},
+  etsi: { code: "f1.py · ModeleEffetsFixes.predire(), score_vers_position()", items: [
+    ["Prédiction", "ŷ = α(pilote) + γ(voiture)\nborné entre 0 et 1", "L'effet du pilote et celui de la voiture s'additionnent : c'est l'hypothèse du modèle."],
+    ["Conversion en position", "position = 1 + (1 − ŷ) × 19", "Le score est ramené à une place sur une grille de 20."],
+    ["Calcul en direct", `<span id="calc-live"></span>`, "Les valeurs du scénario affiché, recalculées à chaque choix ou tirage."],
+    ["Bande d'incertitude", "σ = √(SCR / (n − k)) × 19", "L'écart-type des résidus, en places. k est le nombre de coefficients estimés."],
+  ]},
+  verdict: { code: "modele.ipynb § 6.1 · construire_demo.py · robustesse()", items: [
+    ["Robustesse de la réponse", R.variantes.map(v => `${v.nom.padEnd(26)} ${pc(v.relative)}`).join("\n") + `\n${"Référence".padEnd(26)} <b>${pc(TOUT.relative)}</b>`,
+      "Le résultat change peu avec d'autres choix de nettoyage : la conclusion ne dépend pas d'un seuil arbitraire."],
+    ["« 4 fois plus »", `${pc(TOUT.relative)} / ${pc(1 - TOUT.relative)} = ${fr(TOUT.relative / (1 - TOUT.relative), 1)}`, "Rapport entre la part de la voiture et celle du pilote."],
+    ["Reproduire", "python construire_demo.py", "Réestime tous les modèles et régénère cette page à partir des CSV : aucun chiffre n'est saisi à la main."],
+  ]},
+};
+etapes.forEach(s => {
+  const c = CALCULS[s.dataset.id]; if (!c) return;
+  const html = `<div class="calc"><div class="calc__head"><h3>Sous le capot : calculs et méthode</h3><code>${c.code}</code></div>
+    <div class="calc__grid">${c.items.map(([t, f, e]) => `<div class="calc__item"><div class="calc__k">${t}</div><code class="calc__f">${f.replace(/\n/g, "<br>")}</code><p>${e}</p></div>`).join("")}</div></div>`;
+  const ici = $("[data-calc-ici]", s);
+  if (ici) ici.outerHTML = html; else s.insertAdjacentHTML("beforeend", html);
+});
 
 // ---------- Démarrage ----------
 aller(clip((parseInt(location.hash.slice(1), 10) || 1) - 1, 0, etapes.length - 1));
