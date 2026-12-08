@@ -101,18 +101,21 @@ Score de course : position finale ramenée entre 0 (dernier) et 1 (vainqueur). L
 
 **Format :** 15 minutes à 3 (environ 5 min chacun), tout le monde parle. Démonstration en direct avec des entrées test obligatoire. Le support peut être interactif ou ludique.
 
-| Temps | Qui | Contenu | Interaction |
+Le seul support est la démo `demo/index.html` (pas de slides). Le texte de chaque orateur, écran par écran, et les questions probables du jury sont dans [`oral/deroule.md`](oral/deroule.md).
+
+| Temps | Qui | Écrans | Interaction |
 |---|---|---|---|
-| 0–5 min | Personne 1 | Accroche (« un champion gagne-t-il dans n'importe quelle voiture ? »), problématique, données, premiers constats | **Sondage** : la salle estime la part de la voiture en %, on garde sa réponse pour la fin |
-| 5–10 min | Personne 2 | Modèle à effets fixes, décomposition de la variance, évolution par époque, classement « pilote seul » | **« Qui est le vrai meilleur ? »** : la salle devine le n°1 une fois la voiture retirée |
-| 10–15 min | Personne 3 | Démo « Et si… ? », limites, conclusion, retour au sondage du début | **Simulateur** : la salle choisit le pilote et la voiture |
+| 0–5 min | Orateur 1 | 01 Accueil, 02 Sondage, 03 La méthode | **Sondage** : la salle estime la part de la voiture |
+| 5–10 min | Orateur 2 | 04 Le hasard recule, 05 Qui est le meilleur ?, 06 Confiance | **Pronostic** du n°1 une fois la voiture retirée |
+| 10–15 min | Orateur 3 | 07 Et si… ?, 08 Verdict | **Simulateur** et tirage au hasard (« Surprends-moi ») |
 
 ### Reste à faire
 1. ~~Analyse exploratoire~~ : fait (`analyse.ipynb`).
 2. ~~Modèle~~ : fait (`modele.ipynb`).
-3. ~~Appli de démo~~ : faite (`demo/index.html`, cinq étapes animées qui suivent le déroulé de l'oral).
+3. ~~Appli de démo~~ : faite (`demo/index.html`, huit écrans qui servent de support de présentation).
 4. ~~Rapport~~ : fait (`rapport/rapport.md`, version en ligne exportable en PDF ou Word).
-5. **Slides** et script de chaque intervenant, avec une répétition chronométrée.
+5. ~~Support et script~~ : la démo sert de support, script dans `oral/deroule.md`.
+6. **Répétition chronométrée** à trois.
 
 ## Exécution
 
@@ -130,14 +133,19 @@ python construire_demo.py        # régénère demo/index.html à partir du mod�
 Pour la démo, ouvrir `demo/index.html` dans un navigateur : aucune installation ni connexion n'est nécessaire. On passe d'une étape à l'autre avec les flèches ← → du clavier.
 
 ### Application de démonstration
-Cinq étapes animées, dans l'ordre de l'oral :
-1. **Accueil** : les chiffres du jeu de données s'affichent en compteurs.
+Huit écrans plein écran, dans l'ordre de l'oral. Chacun indique son numéro et l'orateur :
+1. **Accueil** : la question et les chiffres du jeu de données.
 2. **Sondage** : la salle estime la part de la voiture avec le curseur, puis on révèle la réponse du modèle (79 %) et le détail par époque.
-3. **Le hasard recule** : la courbe des pannes mécaniques se trace, de 40 % à 6 % des départs.
-4. **Qui est le meilleur ?** : la salle choisit son pronostic, puis le classement « pilote seul » s'affiche barre par barre.
-5. **Et si… ?** : on choisit un pilote et une voiture, et le marqueur glisse vers la position prédite, face aux pilotes réels. Le bouton « Surprends-moi » tire un scénario au hasard.
+3. **La méthode** : l'entonnoir de nettoyage (26 759 → 15 196 résultats, avec la raison de chaque retrait), la formule du modèle et les trois raisons de ce choix.
+4. **Le hasard recule** : la courbe des pannes mécaniques se trace, de 40 % à 6 % des départs.
+5. **Qui est le meilleur ?** : la salle choisit son pronostic, puis le classement « pilote seul » s'affiche barre par barre.
+6. **Confiance** : la comparaison de trois modèles sur des courses jamais vues, le R², le test F, l'incertitude d'une course et le contrôle par les titres.
+7. **Et si… ?** : on choisit un pilote et une voiture. Le marqueur glisse vers la position prédite, avec sa bande d'incertitude, face aux pilotes réels. Le bouton « Surprends-moi » tire un scénario au hasard.
+8. **Verdict** : la réponse (79 % / 21 %), la décision, les limites et les pistes d'amélioration.
 
-Le design et les animations reprennent l'IBM Carbon Design System : couleurs, police IBM Plex Sans, composants, et durées et courbes de [Carbon Motion](https://carbondesignsystem.com/elements/motion/overview/). Les animations sont désactivées si le système demande de réduire les mouvements.
+Tous les chiffres sont calculés par `construire_demo.py` à partir du modèle : aucun n'est saisi à la main.
+
+Le design reprend l'IBM Carbon Design System : thème sombre Gray 100, palette catégorielle du thème sombre, styles typographiques « expressive » (grands titres en IBM Plex Sans Light), grille 2x tracée en fond, et durées et courbes de [Carbon Motion](https://carbondesignsystem.com/elements/motion/overview/). Les animations sont désactivées si le système demande de réduire les mouvements.
 
 ### Contenu du dépôt
 - `data/f1/` : CSV du jeu de données Kaggle (sauf `lap_times.csv`).

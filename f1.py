@@ -1,6 +1,6 @@
 """Données F1 et modèle « pilote + voiture » (régression linéaire à effets fixes).
 
-Utilisé par le notebook ``modele.ipynb`` et par l'application ``app.py``.
+Utilisé par le notebook ``modele.ipynb`` et par ``construire_demo.py`` (application de démonstration).
 
 Modèle, pour le pilote i au volant de la voiture j (écurie × saison) dans une course :
     score = effet_pilote[i] + effet_voiture[j] + erreur

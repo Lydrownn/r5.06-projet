@@ -8,8 +8,12 @@
   Application de démonstration du mini-projet R5.06.
   Gabarit : construire_demo.py y insère les résultats du modèle (f1.py) à la place du marqueur de données.
   Design repris de l'IBM Carbon Design System (https://carbondesignsystem.com/) :
-  - couleurs : tokens du thème White et palettes de visualisation de données ;
-  - typographie : IBM Plex Sans (licence OFL, fichiers dans assets/fonts/) ;
+  - couleurs : tokens du thème Gray 100 (sombre), https://carbondesignsystem.com/elements/color/tokens/,
+    et palette catégorielle du thème sombre, https://carbondesignsystem.com/data-visualization/color-palettes/ ;
+  - typographie : IBM Plex Sans (licence OFL, fichiers dans assets/fonts/), styles « expressive » de Carbon
+    (display et fluid-display, https://carbondesignsystem.com/elements/typography/type-sets/) ;
+  - mise en page : grille 2x de Carbon (16 colonnes, https://carbondesignsystem.com/elements/2x-grid/overview/),
+    rendue visible en fond, à la manière des mises en page éditoriales du style typographique international ;
   - animations : durées et courbes de Carbon Motion (https://carbondesignsystem.com/elements/motion/overview/).
 -->
 <style>
@@ -18,18 +22,21 @@
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../assets/fonts/IBMPlexSans-SemiBold.ttf") format("truetype"); }
 
 :root {
-  /* Carbon, thème White */
-  --background: #ffffff; --layer-01: #f4f4f4; --layer-accent-01: #e0e0e0;
-  --border-subtle: #c6c6c6; --border-strong: #8d8d8d; --border-inverse: #161616;
-  --text-primary: #161616; --text-secondary: #525252; --text-placeholder: #a8a8a8; --text-on-color: #ffffff;
-  --interactive: #0f62fe; --button-primary-hover: #0050e6; --button-primary-active: #002d9c;
-  --button-secondary: #393939; --button-secondary-hover: #474747;
-  --background-hover: #e8e8e8; --focus: #0f62fe;
-  --support-success: #24a148; --notification-success: #defbe6;
-  --support-info: #0043ce; --notification-info: #edf5ff;
+  /* Carbon, thème Gray 100 */
+  --background: #161616; --layer-01: #262626; --layer-02: #393939; --layer-accent-01: #393939;
+  --border-subtle: #525252; --border-strong: #6f6f6f; --border-inverse: #f4f4f4;
+  --text-primary: #f4f4f4; --text-secondary: #c6c6c6; --text-helper: #a8a8a8; --text-placeholder: #6f6f6f;
+  --text-on-color: #ffffff; --text-inverse: #161616;
+  --interactive: #4589ff; --link-primary: #78a9ff;
+  --button-primary: #0f62fe; --button-primary-hover: #0050e6; --button-primary-active: #002d9c;
+  --button-secondary: #6f6f6f; --button-secondary-hover: #5e5e5e;
+  --background-hover: rgba(141, 141, 141, .16); --focus: #ffffff;
+  --support-success: #42be65; --support-info: #4589ff;
   --shell: #161616; --shell-text: #c6c6c6; --shell-hover: #2c2c2c;
-  /* Palette catégorielle Carbon (sous-ensemble validé pour le daltonisme) */
-  --voiture: #6929c4; --pilote: #009d9a; --magenta: #9f1853; --cyan: #1192e8;
+  /* Palette catégorielle Carbon, thème sombre : Purple 60, Teal 40, Magenta 40, Cyan 40 */
+  --voiture: #8a3ffc; --pilote: #08bdba; --magenta: #ff7eb6; --cyan: #33b1ff;
+  /* Grille 2x : marge et gouttière (32 px) */
+  --gutter: 32px;
   /* Carbon Motion */
   --fast-01: 70ms; --fast-02: 110ms; --moderate-01: 150ms; --moderate-02: 240ms; --slow-01: 400ms; --slow-02: 700ms;
   --standard-productive: cubic-bezier(0.2, 0, 0.38, 0.9);
@@ -44,7 +51,9 @@ html, body { margin: 0; background: var(--background); color: var(--text-primary
 button, select, input { font-family: inherit; }
 
 /* --- En-tête (UI Shell Carbon) --- */
-.shell { position: sticky; top: 0; z-index: 10; height: 48px; background: var(--shell); display: flex; align-items: stretch; }
+.shell { position: sticky; top: 0; z-index: 10; height: 48px; background: var(--shell); display: flex; align-items: stretch;
+  border-bottom: 1px solid var(--layer-accent-01); }
+.shell__nav { overflow-x: auto; scrollbar-width: none; }
 .shell__name { color: #f4f4f4; padding: 0 32px 0 16px; display: flex; align-items: center; font-size: 14px; white-space: nowrap; }
 .shell__name b { font-weight: 600; margin-right: 6px; }
 .shell__nav { display: flex; }
@@ -57,12 +66,25 @@ button, select, input { font-family: inherit; }
 .shell__item[aria-current="true"]::after { transform: scaleX(1); }
 .shell__item:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .shell__hint { margin-left: auto; color: #8d8d8d; font-size: 12px; padding: 0 16px; display: flex; align-items: center; }
-.progress { position: sticky; top: 48px; z-index: 9; height: 2px; background: var(--layer-accent-01); }
+.progress { position: sticky; top: 48px; z-index: 9; height: 2px; background: var(--layer-01); }
 .progress__bar { height: 100%; background: var(--interactive); width: 0; transition: width var(--slow-01) var(--standard-expressive); }
 
-/* --- Sections --- */
-main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: calc(100vh - 50px - 56px); }
-.step { display: none; }
+/* --- Sections : une diapositive plein écran par étape --- */
+/* Grille 2x de Carbon (16 colonnes) tracée en fond, comme les lignes de construction d'une affiche suisse */
+body::before { content: ""; position: fixed; inset: 48px 0 0; pointer-events: none; z-index: 0;
+  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / 16 - 1px), rgba(244, 244, 244, .04) calc(100% / 16 - 1px), rgba(244, 244, 244, .04) calc(100% / 16)); }
+main { position: relative; z-index: 1; max-width: 1584px; margin: 0 auto; padding: 32px var(--gutter) 48px; min-height: calc(100vh - 50px - 49px); }
+.step { display: none; position: relative; }
+/* Numéro de chapitre géant, en filigrane (fluid-display-04 de Carbon : 156 px au plus) */
+.step::before { content: attr(data-num); position: absolute; right: -8px; top: -40px; z-index: -1; pointer-events: none;
+  font-size: clamp(120px, 16vw, 260px); line-height: 1; font-weight: 300; letter-spacing: -6px; font-variant-numeric: tabular-nums;
+  color: transparent; -webkit-text-stroke: 1px var(--layer-accent-01); }
+/* Ligne de chapitre : « 03 — La méthode ·  Orateur 1 » */
+.chapter { display: flex; align-items: center; gap: 16px; margin: 0 0 24px; font-size: 12px; line-height: 16px; letter-spacing: .32px;
+  color: var(--text-helper); text-transform: uppercase; }
+.chapter::after { content: ""; flex: 1; height: 1px; background: var(--layer-accent-01); }
+.chapter b { color: var(--text-primary); font-weight: 600; }
+.speaker { order: 2; text-transform: none; border: 1px solid var(--border-strong); border-radius: 12px; padding: 1px 10px; color: var(--text-secondary); }
 .step.is-active { display: block; animation: step-in var(--moderate-02) var(--entrance-expressive); }
 @keyframes step-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
@@ -73,13 +95,15 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
 
 /* --- Typographie Carbon --- */
 .eyebrow { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); margin: 0 0 8px; }
-.display { font-size: 54px; line-height: 64px; font-weight: 300; margin: 0 0 16px; letter-spacing: 0; }
-.heading-05 { font-size: 32px; line-height: 40px; font-weight: 400; margin: 0 0 8px; }
+.display { font-size: clamp(54px, 7.2vw, 120px); line-height: 1.02; font-weight: 300; margin: 0 0 24px; letter-spacing: -1.5px; }
+.display em { font-style: normal; color: var(--voiture); }
+.display em + em, .display .pil { color: var(--pilote); }
+.heading-05 { font-size: clamp(30px, 3vw, 48px); line-height: 1.12; font-weight: 300; margin: 0 0 12px; max-width: 80rem; letter-spacing: -.5px; }
 .heading-03 { font-size: 20px; line-height: 28px; font-weight: 400; margin: 0 0 8px; }
 .lead { font-size: 20px; line-height: 28px; font-weight: 300; color: var(--text-secondary); max-width: 52rem; margin: 0 0 32px; }
 .body-02 { font-size: 16px; line-height: 24px; }
-.helper { font-size: 12px; line-height: 16px; color: var(--text-secondary); letter-spacing: .32px; }
-.hero { font-size: 96px; line-height: 100px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.helper { font-size: 12px; line-height: 16px; color: var(--text-helper); letter-spacing: .32px; }
+.hero { font-size: clamp(84px, 9vw, 156px); line-height: 1; font-weight: 300; letter-spacing: -3px; font-variant-numeric: tabular-nums; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* --- Composants --- */
@@ -87,15 +111,15 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
   padding: 0 16px; border: 0; cursor: pointer; font-size: 14px; text-align: left;
   transition: background var(--fast-02) var(--standard-productive), transform var(--fast-01) var(--standard-productive); }
 .btn:active { transform: scale(.98); }
-.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px #fff; }
-.btn--primary { background: var(--interactive); color: var(--text-on-color); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--background); }
+.btn--primary { background: var(--button-primary); color: var(--text-on-color); }
 .btn--primary:hover { background: var(--button-primary-hover); }
 .btn--primary:active { background: var(--button-primary-active); }
 .btn--secondary { background: var(--button-secondary); color: var(--text-on-color); }
 .btn--secondary:hover { background: var(--button-secondary-hover); }
-.btn--ghost { background: transparent; color: var(--interactive); }
+.btn--ghost { background: transparent; color: var(--link-primary); }
 .btn--ghost:hover { background: var(--background-hover); }
-.btn[disabled] { background: #c6c6c6; color: #8d8d8d; cursor: not-allowed; }
+.btn[disabled] { background: #525252; color: #8d8d8d; cursor: not-allowed; }
 .btn .arrow { transition: transform var(--moderate-01) var(--standard-productive); }
 .btn:hover .arrow { transform: translateX(4px); }
 .actions { display: flex; gap: 1px; flex-wrap: wrap; margin-top: 24px; }
@@ -106,12 +130,12 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
   transition: background var(--fast-02) var(--standard-productive), color var(--fast-02) var(--standard-productive); }
 .switcher button:first-child { margin-left: 0; }
 .switcher button:hover { background: var(--background-hover); color: var(--text-primary); }
-.switcher button[aria-pressed="true"] { background: var(--border-inverse); color: var(--text-on-color); }
+.switcher button[aria-pressed="true"] { background: var(--border-inverse); color: var(--text-inverse); }
 
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .field label { font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-secondary); }
 .select { appearance: none; height: 40px; padding: 0 40px 0 16px; background: var(--layer-01)
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 11 3 6l.7-.7L8 9.6l4.3-4.3.7.7z' fill='%23161616'/%3E%3C/svg%3E") no-repeat right 12px center;
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 11 3 6l.7-.7L8 9.6l4.3-4.3.7.7z' fill='%23f4f4f4'/%3E%3C/svg%3E") no-repeat right 12px center;
   border: 0; border-bottom: 1px solid var(--border-strong); color: var(--text-primary); font-size: 14px; cursor: pointer; width: 100%;
   transition: background-color var(--fast-02) var(--standard-productive); }
 .select:hover { background-color: var(--background-hover); }
@@ -124,6 +148,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
 .tile .value { font-size: 42px; line-height: 50px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
 .stats .tile { min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }
+.stats .tile .value { font-size: clamp(42px, 4vw, 64px); line-height: 1.1; }
 
 /* Curseur (Slider Carbon) */
 .slider { display: flex; align-items: center; gap: 24px; margin: 24px 0 8px; max-width: 760px; }
@@ -142,18 +167,18 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
 
 /* Notification inline (Carbon, faible contraste) */
 .notif { display: flex; gap: 12px; padding: 14px 16px; border-left: 3px solid; margin: 16px 0; max-width: 760px; }
-.notif--success { background: var(--notification-success); border-color: var(--support-success); }
-.notif--info { background: var(--notification-info); border-color: var(--support-info); }
+.notif--success { background: var(--layer-01); border-color: var(--support-success); }
+.notif--info { background: var(--layer-01); border-color: var(--support-info); }
 .notif svg { flex: none; margin-top: 2px; }
 
 /* Puces sélectionnables (pronostic) */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; max-width: 900px; }
-.chip { height: 32px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--background);
+.chip { height: 32px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--border-strong); background: transparent;
   cursor: pointer; font-size: 14px; color: var(--text-primary);
   transition: background var(--fast-02) var(--standard-productive), border-color var(--fast-02) var(--standard-productive), transform var(--fast-01) var(--standard-productive); }
 .chip:hover { background: var(--background-hover); }
 .chip:active { transform: scale(.96); }
-.chip[aria-pressed="true"] { background: var(--border-inverse); border-color: var(--border-inverse); color: var(--text-on-color); }
+.chip[aria-pressed="true"] { background: var(--border-inverse); border-color: var(--border-inverse); color: var(--text-inverse); }
 .chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* Barres horizontales */
@@ -172,20 +197,21 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
 .stack > div { height: 100%; width: 0; display: flex; align-items: center; justify-content: center; color: var(--text-on-color);
   font-size: 12px; white-space: nowrap; overflow: hidden; transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
 .stack > div + div { border-left: 2px solid var(--background); }
+.stack > .on-light { color: var(--text-inverse); }
 .guess-line { position: absolute; top: -8px; bottom: -8px; width: 0; border-left: 2px dashed var(--text-primary); left: 0;
   transition: left var(--slow-02) var(--standard-expressive); pointer-events: none; }
 .guess-tag { position: absolute; top: -28px; transform: translateX(-50%); font-size: 12px; white-space: nowrap; background: var(--text-primary);
-  color: var(--text-on-color); padding: 2px 6px; }
+  color: var(--text-inverse); padding: 2px 6px; }
 
 .legend { display: flex; gap: 24px; font-size: 12px; color: var(--text-secondary); margin: 8px 0 0; }
 .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
 
-.split { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; align-items: start; margin-top: 32px; }
+.split { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; align-items: start; margin-top: 24px; }
 .reveal { display: none; }
 .reveal.is-open { display: block; }
 
 /* Piste « Et si » */
-.track { position: relative; height: 150px; margin: 56px 8px 8px; }
+.track { position: relative; height: 150px; margin: 24px 8px 8px; }
 .track__line { position: absolute; left: 0; right: 0; top: 75px; height: 2px; background: var(--border-subtle); }
 .track__tick { position: absolute; top: 84px; transform: translateX(-50%); font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .track__tick::before { content: ""; position: absolute; left: 50%; top: -12px; width: 1px; height: 6px; background: var(--border-strong); }
@@ -193,7 +219,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
 .marker__dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--background); margin: 0 auto; }
 .marker--model .marker__dot { width: 24px; height: 24px; background: var(--voiture); border: 3px solid var(--background); box-shadow: 0 0 0 1px var(--voiture); }
 .marker--model .marker__dot.pulse { animation: pulse var(--slow-02) var(--standard-expressive); }
-@keyframes pulse { 0% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 0 rgba(105, 41, 196, .45); } 100% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 18px rgba(105, 41, 196, 0); } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 0 rgba(138, 63, 252, .55); } 100% { box-shadow: 0 0 0 1px var(--voiture), 0 0 0 18px rgba(138, 63, 252, 0); } }
 .marker__label { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
 .marker__label--up { bottom: 26px; } .marker__label--down { top: 22px; }
 .marker--model .marker__label { color: var(--text-primary); font-weight: 600; bottom: 62px; }
@@ -204,22 +230,73 @@ main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 64px; min-height: c
 .equation .op { display: flex; align-items: center; font-size: 32px; font-weight: 300; color: var(--text-secondary); }
 
 /* Graphique en ligne */
-.chart svg { width: 100%; height: auto; overflow: visible; }
+.chart svg { width: 100%; height: auto; max-height: 56vh; overflow: visible; }
 .chart .line { fill: none; stroke-width: 2.5; }
 .chart .pt { transition: r var(--fast-02) var(--standard-productive); }
 .chart .pt:hover { r: 7; }
 .axis text { fill: var(--text-secondary); font-size: 12px; }
 .axis line { stroke: var(--layer-accent-01); }
 
-.tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--text-primary); color: var(--text-on-color); padding: 6px 10px;
+.tooltip { position: fixed; z-index: 20; pointer-events: none; background: var(--text-primary); color: var(--text-inverse); padding: 6px 10px;
   font-size: 12px; line-height: 16px; opacity: 0; transform: translateY(4px);
   transition: opacity var(--fast-02) var(--standard-productive), transform var(--fast-02) var(--standard-productive); max-width: 280px; }
 .tooltip.is-on { opacity: 1; transform: none; }
 
 footer { border-top: 1px solid var(--layer-accent-01); padding: 16px 32px; color: var(--text-secondary); font-size: 12px; text-align: center; }
-footer a { color: var(--interactive); }
+footer a { color: var(--link-primary); }
+
+/* --- Écran « La méthode » --- */
+.funnel { display: grid; gap: 4px; margin-top: 8px; }
+.funnel__row { position: relative; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; overflow: hidden; }
+.funnel__fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--layer-01); border-left: 3px solid var(--c, var(--border-strong));
+  transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.funnel__row > span { position: relative; }
+.funnel__n { font-size: 28px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.funnel__cut { font-size: 12px; line-height: 16px; color: var(--magenta); margin: 4px 0 12px 16px; letter-spacing: .32px; }
+.formula { font-size: clamp(28px, 3vw, 46px); line-height: 1.2; font-weight: 300; margin: 8px 0 24px; white-space: nowrap; }
+.formula span { padding-bottom: 4px; border-bottom: 3px solid var(--c); }
+.formula i { font-style: normal; color: var(--text-helper); margin: 0 .25em; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--layer-accent-01); border: 1px solid var(--layer-accent-01); }
+.card { background: var(--background); padding: 20px; min-height: 168px; }
+.card__k { font-size: 12px; letter-spacing: .32px; color: var(--text-helper); margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.card h3 { font-size: 20px; line-height: 28px; font-weight: 400; margin: 0 0 8px; }
+.card p { margin: 0; color: var(--text-secondary); }
+
+/* --- Écran « Peut-on lui faire confiance ? » --- */
+.versus { display: grid; gap: 20px; margin-top: 8px; }
+.versus__head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 6px; }
+.versus__head strong { font-weight: 400; }
+.versus__track { height: 12px; background: var(--layer-01); }
+.versus__fill { height: 100%; width: 0; background: var(--c); transition: width var(--slow-02) var(--entrance-expressive); transition-delay: var(--delay, 0ms); }
+.versus__val { font-size: 32px; font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--layer-accent-01); border: 1px solid var(--layer-accent-01); }
+.kpi { background: var(--background); padding: 20px; }
+.kpi .value { font-size: clamp(36px, 3.4vw, 54px); line-height: 1.1; font-weight: 300; font-variant-numeric: tabular-nums; margin: 8px 0; }
+.kpi p { margin: 0; color: var(--text-secondary); }
+.kpi .label { font-size: 12px; letter-spacing: .32px; color: var(--text-helper); }
+
+/* --- Écran « Verdict » --- */
+.duel { display: grid; grid-template-columns: var(--v, 50%) 1fr; height: clamp(120px, 19vh, 220px); margin: 8px 0 28px;
+  transition: grid-template-columns var(--slow-02) var(--standard-expressive); }
+.duel > div { display: flex; flex-direction: column; justify-content: space-between; padding: 16px 20px; overflow: hidden; }
+.duel__v { background: var(--voiture); color: var(--text-on-color); }
+.duel__p { background: var(--pilote); color: var(--text-inverse); }
+.duel .big { font-size: clamp(56px, 6vw, 112px); line-height: 1; font-weight: 300; letter-spacing: -3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.duel .lab { font-size: 14px; }
+.decision { border-left: 3px solid var(--border-inverse); padding: 4px 0 4px 24px; margin: 0 0 28px; max-width: 80rem; }
+.decision p:not(.eyebrow) { font-size: clamp(18px, 1.6vw, 24px); line-height: 1.4; font-weight: 300; margin: 8px 0 0; }
+.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.list { list-style: none; padding: 0; margin: 0; counter-reset: l; }
+.list li { counter-increment: l; display: grid; grid-template-columns: 40px 1fr; padding: 8px 0; border-top: 1px solid var(--layer-accent-01); color: var(--text-secondary); }
+.list li::before { content: counter(l, decimal-leading-zero); color: var(--text-helper); font-variant-numeric: tabular-nums; }
+.list strong { color: var(--text-primary); font-weight: 400; }
+
+/* Bande d'incertitude du simulateur (±1 écart-type des résidus) */
+.band { position: absolute; top: 59px; height: 32px; background: rgba(138, 63, 252, .18); border-left: 1px dashed var(--voiture); border-right: 1px dashed var(--voiture);
+  transition: left var(--slow-02) var(--standard-expressive), width var(--slow-02) var(--standard-expressive); }
 
 @media (max-width: 900px) {
+  .cards, .kpis, .cols-2 { grid-template-columns: 1fr; } .formula { white-space: normal; }
   .stats { grid-template-columns: repeat(2, 1fr); } .split, .grid-3, .equation { grid-template-columns: 1fr; }
   .display { font-size: 42px; line-height: 50px; } .shell__hint { display: none; } .shell__name { padding-right: 8px; }
 }
@@ -237,21 +314,19 @@ footer a { color: var(--interactive); }
 <div class="progress"><div class="progress__bar" id="progress"></div></div>
 
 <main>
-  <!-- 1. Accueil -->
-  <section class="step" data-titre="Accueil">
-    <p class="eyebrow anim">Mini-projet R5.06 · Formule 1, 1950-2024 · Kaggle</p>
-    <h1 class="display anim" style="--delay:60ms">Le pilote ou la voiture ?</h1>
-    <p class="lead anim" style="--delay:120ms">Un champion gagne-t-il dans n'importe quelle voiture ? Une régression linéaire à effets fixes sépare,
-      dans chaque résultat, ce qui revient au pilote et ce qui revient à sa voiture.</p>
+  <!-- 01. Accueil : contexte (orateur 1) -->
+  <section class="step" data-id="accueil" data-titre="Accueil" data-orateur="1">
+    <h1 class="display anim" style="--delay:60ms">Le <span class="pil">pilote</span><br>ou la <em>voiture</em> ?</h1>
+    <p class="lead anim" style="--delay:120ms">« Un champion gagne dans n'importe quelle voiture. » Vrai ou faux ? Avec 75 saisons de résultats,
+      un modèle statistique sépare, dans chaque course, ce qui revient au pilote et ce qui revient à sa voiture.</p>
     <div class="stats" id="stats"></div>
     <div class="actions anim" style="--delay:480ms">
-      <button class="btn btn--primary" data-aller="1">Commencer <span class="arrow">→</span></button>
+      <button class="btn btn--primary" data-suivant>Commencer <span class="arrow">→</span></button>
     </div>
   </section>
 
-  <!-- 2. Sondage -->
-  <section class="step" data-titre="Sondage">
-    <p class="eyebrow anim">Sondage</p>
+  <!-- 02. Sondage (orateur 1) -->
+  <section class="step" data-id="sondage" data-titre="Sondage" data-orateur="1">
     <h2 class="heading-05 anim" style="--delay:40ms">Selon vous, quelle part du résultat d'un pilote revient à sa voiture ?</h2>
     <p class="helper anim" style="--delay:80ms">Le hasard de la course est retiré : on ne compare que ce qui vient de la voiture et ce qui vient du pilote.</p>
     <div class="slider anim" style="--delay:120ms">
@@ -272,15 +347,40 @@ footer a { color: var(--interactive); }
         <div>
           <p class="eyebrow">Part relative de la voiture, par époque</p>
           <div id="sondage-bars"></div>
-          <div class="legend"><span style="--c:var(--voiture)">Voiture</span><span style="--c:var(--pilote)">Pilote</span><span style="--c:transparent;border-left:2px dashed #161616;padding-left:6px">Votre estimation</span></div>
+          <div class="legend"><span style="--c:var(--voiture)">Voiture</span><span style="--c:var(--pilote)">Pilote</span><span style="--c:transparent;border-left:2px dashed var(--text-primary);padding-left:6px">Votre estimation</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 3. Le hasard recule -->
-  <section class="step" data-titre="Le hasard recule">
-    <p class="eyebrow anim">Pourquoi la voiture pèse-t-elle plus aujourd'hui ?</p>
+  <!-- 03. La méthode : données, nettoyage, choix du modèle (orateur 1) -->
+  <section class="step" data-id="methode" data-titre="La méthode" data-orateur="1">
+    <h2 class="heading-05 anim" style="--delay:40ms">Des données brutes à un modèle qui sépare le pilote de la voiture</h2>
+    <div class="split" style="grid-template-columns:1fr 1.1fr;margin-top:24px">
+      <div>
+        <p class="eyebrow anim" style="--delay:80ms">Nettoyage : chaque ligne retirée l'est pour une raison</p>
+        <div id="funnel"></div>
+      </div>
+      <div>
+        <p class="eyebrow anim" style="--delay:120ms">Le modèle : régression linéaire à effets fixes</p>
+        <div class="formula anim" style="--delay:160ms">score <i>=</i> <span style="--c:var(--pilote)">pilote</span> <i>+</i> <span style="--c:var(--voiture)">voiture</span> <i>+</i> <span style="--c:var(--border-strong)">hasard</span></div>
+        <p class="body-02 anim" style="--delay:200ms;color:var(--text-secondary);max-width:40rem">
+          Le <strong style="color:var(--text-primary);font-weight:400">score</strong> ramène la position finale entre 0 (dernier) et 1 (vainqueur), pour comparer des grilles de taille différente.
+          Une « voiture », c'est une écurie pendant une saison. On l'estime par moindres carrés, avec <span class="num" id="m-param">889</span> coefficients.</p>
+        <div class="cards anim" style="--delay:260ms">
+          <div class="card"><div class="card__k">01 · Séparable</div><h3>Les pilotes changent d'écurie</h3>
+            <p>Chaque voiture a deux pilotes, et les pilotes changent d'équipe : ce réseau de coéquipiers relie <span class="num" id="m-pil">190</span> pilotes et <span class="num" id="m-voi">700</span> voitures.</p></div>
+          <div class="card"><div class="card__k">02 · Interprétable</div><h3>Chaque coefficient se lit en places</h3>
+            <p>+0,10 de score, c'est environ 2 places gagnées par rapport à un pilote moyen dans la même voiture.</p></div>
+          <div class="card"><div class="card__k">03 · Testable</div><h3>On peut le mettre en défaut</h3>
+            <p>Test F contre le modèle « voiture seule », prédiction de courses jamais vues, robustesse aux seuils.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04. Le hasard recule (orateur 2) -->
+  <section class="step" data-id="hasard" data-titre="Le hasard recule" data-orateur="2">
     <h2 class="heading-05 anim" style="--delay:40ms">Les pannes ont presque disparu : les écarts entre voitures se voient mieux</h2>
     <p class="helper anim" style="--delay:80ms">Issue des départs, par décennie. Une panne ne dit rien du pilote : on l'exclut de la mesure de performance.</p>
     <div class="split" style="grid-template-columns: 1fr 2.4fr">
@@ -296,9 +396,8 @@ footer a { color: var(--interactive); }
     </div>
   </section>
 
-  <!-- 4. Qui est le meilleur ? -->
-  <section class="step" data-titre="Qui est le meilleur ?">
-    <p class="eyebrow anim">Classement « pilote seul »</p>
+  <!-- 05. Qui est le meilleur ? (orateur 2) -->
+  <section class="step" data-id="classement" data-titre="Qui est le meilleur ?" data-orateur="2">
     <h2 class="heading-05 anim" style="--delay:40ms">Une fois la voiture retirée, qui est le meilleur pilote ?</h2>
     <div class="switcher anim" style="--delay:80ms" id="classement-periode"></div>
     <p class="helper anim" style="--delay:120ms">Votre pronostic pour la 1re place :</p>
@@ -315,9 +414,30 @@ footer a { color: var(--interactive); }
     </div>
   </section>
 
-  <!-- 5. Et si… ? -->
-  <section class="step" data-titre="Et si… ?">
-    <p class="eyebrow anim">Simulateur</p>
+  <!-- 06. Peut-on lui faire confiance ? précision et comparaison de modèles (orateur 2) -->
+  <section class="step" data-id="confiance" data-titre="Confiance" data-orateur="2">
+    <h2 class="heading-05 anim" style="--delay:40ms">Peut-on faire confiance au modèle ?</h2>
+    <div class="split" style="grid-template-columns:1.1fr 1fr;margin-top:24px">
+      <div>
+        <p class="eyebrow anim" style="--delay:80ms">Erreur moyenne sur <span id="v-ntest">2 747</span> résultats de courses jamais vues par le modèle (20 % des courses mises de côté)</p>
+        <div class="versus" id="versus"></div>
+        <p class="body-02 anim" style="--delay:500ms;margin-top:28px;color:var(--text-secondary);max-width:40rem" id="versus-texte"></p>
+      </div>
+      <div class="kpis anim" style="--delay:160ms">
+        <div class="kpi"><div class="label">Variance expliquée (R²)</div><div class="value"><span id="v-r2">0</span> %</div>
+          <p id="v-r2-texte"></p></div>
+        <div class="kpi"><div class="label">Le pilote compte-t-il ? Test F</div><div class="value">p ≈ 10<sup id="v-p" style="font-size:.5em"></sup></div>
+          <p id="v-f-texte"></p></div>
+        <div class="kpi"><div class="label">Incertitude d'une course</div><div class="value">± <span id="v-sigma">0</span> pl.</div>
+          <p>Une course isolée reste imprévisible : incidents, stratégie, météo. Le modèle prédit une position <strong>moyenne</strong>.</p></div>
+        <div class="kpi"><div class="label">Contrôle externe : les titres</div><div class="value">ρ = <span id="v-rho">0</span></div>
+          <p id="v-rho-texte"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07. Et si… ? simulateur et tirage aléatoire (orateur 3) -->
+  <section class="step" data-id="etsi" data-titre="Et si… ?" data-orateur="3">
     <h2 class="heading-05 anim" style="--delay:40ms">Et si… ? N'importe quel pilote dans n'importe quelle voiture</h2>
     <div class="switcher anim" style="--delay:80ms" id="etsi-periode"></div>
     <div class="grid-3 anim" style="--delay:120ms">
@@ -344,7 +464,35 @@ footer a { color: var(--interactive); }
       </div>
     </div>
     <div class="track anim" style="--delay:280ms" id="track"></div>
-    <p class="helper" style="margin-left:8px">Point violet : prédiction du modèle. Points gris : pilotes qui ont vraiment conduit cette voiture (position moyenne réelle).</p>
+    <p class="helper" style="margin-left:8px">Point violet : prédiction du modèle. Bande violette : ±1 écart-type, la plage où tombent environ deux courses sur trois.
+      Points gris : pilotes qui ont vraiment conduit cette voiture (position moyenne réelle).</p>
+  </section>
+
+  <!-- 08. Verdict : réponse, décision, limites (orateur 3) -->
+  <section class="step" data-id="verdict" data-titre="Verdict" data-orateur="3">
+    <h2 class="heading-05 anim" style="--delay:40ms">Non, un champion ne gagne pas dans n'importe quelle voiture</h2>
+    <div class="duel anim" style="--delay:120ms" id="duel">
+      <div class="duel__v"><span class="lab">Voiture</span><span class="big"><span id="d-v">0</span>&nbsp;%</span></div>
+      <div class="duel__p"><span class="lab">Pilote</span><span class="big"><span id="d-p">0</span>&nbsp;%</span></div>
+    </div>
+    <div class="decision anim" style="--delay:240ms">
+      <p class="eyebrow" style="margin:0">Décision</p>
+      <p id="d-texte"></p>
+    </div>
+    <div class="cols-2 anim" style="--delay:360ms">
+      <div><p class="eyebrow">Limites</p><ol class="list">
+        <li><span><strong>Niveau constant</strong> : la progression et le déclin d'un pilote sont ignorés.</span></li>
+        <li><span><strong>Même voiture pour les deux coéquipiers</strong> : les consignes d'équipe sont attribuées au pilote.</span></li>
+        <li><span><strong>Époques lointaines</strong> : comparer Stewart et Verstappen passe par une longue chaîne de coéquipiers.</span></li>
+        <li><span><strong>Précision individuelle</strong> : deux pilotes voisins dans le classement ne sont pas distinguables.</span></li>
+      </ol></div>
+      <div><p class="eyebrow">Pistes d'amélioration</p><ol class="list">
+        <li><span><strong>Un effet pilote par période</strong>, pour suivre une carrière.</span></li>
+        <li><span><strong>Régression ridge ou effets aléatoires</strong>, pour réduire le bruit des pilotes à peu de courses.</span></li>
+        <li><span><strong>Les temps de qualification</strong>, en écart au coéquipier, plus précis que la position.</span></li>
+        <li><span><strong>Les saisons 2025-2026</strong>, avec la base ouverte F1DB.</span></li>
+      </ol></div>
+    </div>
   </section>
 </main>
 
@@ -401,7 +549,14 @@ document.addEventListener("mousemove", e => {
 
 // ---------- Navigation ----------
 const etapes = $$(".step");
-const quandEntree = {};       // index d'étape -> fonction appelée à chaque entrée
+const quandEntree = {};       // identifiant d'écran (data-id) -> fonction appelée à chaque entrée
+const deux = n => String(n).padStart(2, "0");
+// Numéro de chapitre en filigrane et ligne « 03 — La méthode · Orateur 1 » en tête de chaque écran
+etapes.forEach((s, i) => {
+  s.dataset.num = deux(i + 1);
+  s.insertAdjacentHTML("afterbegin", `<p class="chapter anim"><b>${deux(i + 1)}</b> ${s.dataset.titre}
+    <span class="speaker">Orateur ${s.dataset.orateur}</span></p>`);
+});
 let courante = -1;
 
 function aller(i) {
@@ -415,10 +570,14 @@ function aller(i) {
   courante = i;
   history.replaceState(null, "", "#" + (i + 1));
   window.scrollTo({ top: 0, behavior: reduit ? "auto" : "smooth" });
-  if (quandEntree[i]) quandEntree[i]();
+  const id = etapes[i].dataset.id;
+  if (quandEntree[id]) quandEntree[id]();
 }
-$("#nav").innerHTML = etapes.map((s, i) => `<button class="shell__item" data-aller="${i}">${i + 1}. ${s.dataset.titre}</button>`).join("");
-document.addEventListener("click", e => { const b = e.target.closest("[data-aller]"); if (b) aller(+b.dataset.aller); });
+$("#nav").innerHTML = etapes.map((s, i) => `<button class="shell__item" data-aller="${i}">${deux(i + 1)} ${s.dataset.titre}</button>`).join("");
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-aller]"); if (b) aller(+b.dataset.aller);
+  if (e.target.closest("[data-suivant]")) aller(courante + 1);
+});
 document.addEventListener("keydown", e => {
   if (e.target.closest("input, select, textarea")) return;
   if (e.key === "ArrowRight") aller(courante + 1);
@@ -440,7 +599,7 @@ const OPTIONS_PERIODES = Object.entries(DATA.periodes).map(([k, p]) => [k, p.nom
 const STATS = [["saisons", "Saisons"], ["grands_prix", "Grands Prix"], ["resultats", "Résultats de course"], ["pilotes", "Pilotes"]];
 $("#stats").innerHTML = STATS.map(([k, t], i) =>
   `<div class="tile anim" style="--delay:${180 + i * 60}ms"><div class="label">${t}</div><div class="value" data-stat="${k}">0</div></div>`).join("");
-quandEntree[0] = () => $$("[data-stat]").forEach((el, i) => compteur(el, 0, DATA.stats[el.dataset.stat], { duree: 1200, delai: 200 + i * 60, courbe: ENTREE }));
+quandEntree.accueil = () => $$("[data-stat]").forEach((el, i) => compteur(el, 0, DATA.stats[el.dataset.stat], { duree: 1200, delai: 200 + i * 60, courbe: ENTREE }));
 
 // ---------- 2. Sondage ----------
 const sondage = $("#sondage"), sondageVal = $("#sondage-val");
@@ -459,11 +618,11 @@ $("#sondage-go").addEventListener("click", () => {
   const box = $("#sondage-bars");
   box.innerHTML = dec.map((d, i) => `
     <div style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin:${i === dec.length - 1 ? 22 : 10}px 0 0">
-      <div class="helper" style="text-align:right;color:#161616">${d.epoque}</div>
+      <div class="helper" style="text-align:right;color:var(--text-secondary)">${d.epoque}</div>
       <div style="position:relative">
         <div class="stack">
           <div style="background:var(--voiture);--delay:${i * 80}ms" data-w="${d.relative * 100}" data-tip="${d.epoque} : voiture ${fr(d.relative * 100)} %">Voiture ${fr(d.relative * 100)} %</div>
-          <div style="background:var(--pilote);--delay:${i * 80 + 120}ms" data-w="${100 - d.relative * 100}" data-tip="${d.epoque} : pilote ${fr(100 - d.relative * 100)} %">${fr(100 - d.relative * 100)} %</div>
+          <div class="on-light" style="background:var(--pilote);--delay:${i * 80 + 120}ms" data-w="${100 - d.relative * 100}" data-tip="${d.epoque} : pilote ${fr(100 - d.relative * 100)} %">${fr(100 - d.relative * 100)} %</div>
         </div>
         ${i === 0 ? `<div class="guess-line" id="guess-line"><span class="guess-tag">Vous : ${estimation} %</span></div>` : ""}
       </div>
@@ -483,22 +642,22 @@ $("#sondage-reset").addEventListener("click", () => {
 // ---------- 3. Le hasard recule ----------
 function dessinerFiabilite() {
   const f = DATA.fiabilite, W = 760, H = 380, g = 48, d = 32, h0 = 24, b = 40;
-  const x = i => g + i * (W - g - d - 90) / (f.length - 1), y = v => h0 + (100 - v) / 100 * (H - h0 - b);
+  const x = i => g + i * (W - g - d - 150) / (f.length - 1), y = v => h0 + (100 - v) / 100 * (H - h0 - b);
   const series = [["arrive", "Arrivés", "var(--voiture)"], ["mecanique", "Pannes mécaniques", "var(--pilote)"]];
-  const grille = [0, 25, 50, 75, 100].map(v => `<line x1="${g}" x2="${W - d - 90}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 10}" y="${y(v) + 4}" text-anchor="end">${v} %</text>`).join("");
+  const grille = [0, 25, 50, 75, 100].map(v => `<line x1="${g}" x2="${W - d - 150}" y1="${y(v)}" y2="${y(v)}"/><text x="${g - 10}" y="${y(v) + 4}" text-anchor="end">${v} %</text>`).join("");
   const axeX = f.map((r, i) => `<text x="${x(i)}" y="${H - 14}" text-anchor="middle">${r.decennie}s</text>`).join("");
   const lignes = series.map(([k, nom, c], si) => {
     const pts = f.map((r, i) => `${x(i)},${y(r[k])}`).join(" ");
     const dernier = f.at(-1);
     return `<polyline class="line" points="${pts}" stroke="${c}" data-serie="${si}"/>
-      ${f.map((r, i) => `<circle class="pt" cx="${x(i)}" cy="${y(r[k])}" r="5" fill="${c}" stroke="#fff" stroke-width="2"
+      ${f.map((r, i) => `<circle class="pt" cx="${x(i)}" cy="${y(r[k])}" r="5" fill="${c}" stroke="#161616" stroke-width="2"
          style="opacity:0;transition:opacity 240ms cubic-bezier(0,0,.3,1) ${400 + i * 60}ms, r 110ms" data-tip="${nom}, années ${r.decennie} : ${fr(r[k], 1)} % des départs"/>`).join("")}
-      <text x="${x(f.length - 1) + 12}" y="${y(dernier[k]) + 4}" fill="#161616" font-size="13">${nom} ${fr(dernier[k])} %</text>`;
+      <text x="${x(f.length - 1) + 12}" y="${y(dernier[k]) + 4}" fill="#f4f4f4" font-size="13">${nom} ${fr(dernier[k])} %</text>`;
   }).join("");
   $("#chart-fiab").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Part des départs terminés et des pannes mécaniques par décennie">
     <g class="axis">${grille}${axeX}</g>${lignes}</svg>`;
 }
-quandEntree[2] = () => {
+quandEntree.hasard = () => {
   dessinerFiabilite();
   const f = DATA.fiabilite;
   compteur($("#meca-debut"), 0, f[0].mecanique, { duree: 1200, delai: 200 });
@@ -531,8 +690,8 @@ $("#chips").addEventListener("click", e => {
 switcher($("#classement-periode"), OPTIONS_PERIODES, periodeClassement, v => { periodeClassement = v; preparerClassement(); });
 preparerClassement();
 
-const ICONE_OK = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#24a148"/><path d="m6.8 10.6-2.4-2.4.8-.8 1.6 1.6 3.8-3.8.8.8z" fill="#fff"/></svg>`;
-const ICONE_INFO = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#0043ce"/><path d="M7.4 7h1.2v4.5H7.4zM8 4.3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z" fill="#fff"/></svg>`;
+const ICONE_OK = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#42be65"/><path d="m6.8 10.6-2.4-2.4.8-.8 1.6 1.6 3.8-3.8.8.8z" fill="#161616"/></svg>`;
+const ICONE_INFO = `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#4589ff"/><path d="M7.4 7h1.2v4.5H7.4zM8 4.3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z" fill="#161616"/></svg>`;
 
 $("#classement-go").addEventListener("click", () => {
   const c = DATA.periodes[periodeClassement].classement.slice(0, 15);
@@ -613,15 +772,16 @@ function calculer() {
     + (meilleurReel !== null && !reels.some(r => r[0] === pilote)
       ? ` ${pos < meilleurReel ? "Mieux" : "Moins bien"} que le meilleur pilote réel de cette voiture (${fr(meilleurReel, 1)}e).` : "")
     + `<br><span class="helper">Une course isolée varie d'environ ±${fr(P.sigma_places)} places autour de cette moyenne.</span>`;
-  dessinerPiste(pilote, pos, reels);
+  dessinerPiste(pilote, pos, reels, P.sigma_places);
 }
-function dessinerPiste(pilote, pos, reels) {
+function dessinerPiste(pilote, pos, reels, sigma) {
   const piste = $("#track");
   const gauche = p => ((20 - p) / 19 * 100) + "%";
   if (!piste.dataset.pret) {
     piste.innerHTML = `<div class="track__line"></div>${Array.from({ length: 20 }, (_, i) => 20 - i)
       .map(p => `<span class="track__tick" style="left:${gauche(p)}">${p}</span>`).join("")}
       <span class="track__end" style="left:0">← Fond de grille</span><span class="track__end" style="right:0">Victoire →</span>
+      <div class="band" id="band" style="left:0;width:0"></div>
       <div class="marker marker--model" id="marker-model" style="left:${gauche(20)}"><span class="marker__label" id="marker-model-label"></span><div class="marker__dot"></div></div>`;
     piste.dataset.pret = "1";
   }
@@ -636,7 +796,12 @@ function dessinerPiste(pilote, pos, reels) {
   $("#marker-model-label").textContent = `${pilote} (modèle)`;
   const dot = $("#marker-model .marker__dot");
   dot.setAttribute("data-tip", `${pilote} : ${fr(pos, 1)}e attendue (modèle)`);
-  requestAnimationFrame(() => { $("#marker-model").style.left = gauche(pos); });
+  // Bande ±1 écart-type, bornée à la grille (P1 à P20)
+  const haut = clip(pos - sigma, 1, 20), bas = clip(pos + sigma, 1, 20);
+  requestAnimationFrame(() => {
+    $("#marker-model").style.left = gauche(pos);
+    $("#band").style.left = gauche(bas); $("#band").style.width = ((bas - haut) / 19 * 100) + "%";
+  });
   dot.classList.remove("pulse"); void dot.offsetWidth; setTimeout(() => dot.classList.add("pulse"), 500);
 }
 selPilote.addEventListener("change", calculer);
@@ -653,7 +818,72 @@ $("#etsi-hasard").addEventListener("click", () => {
 });
 switcher($("#etsi-periode"), OPTIONS_PERIODES, periodeEtsi, v => { periodeEtsi = v; preparerEtsi(selPilote.value, `${selEcurie.value} ${selSaison.value}`); });
 let etsiPret = false;
-quandEntree[4] = () => { if (!etsiPret) { etsiPret = true; preparerEtsi("Max Verstappen", "Williams 2024"); } };
+quandEntree.etsi = () => { if (!etsiPret) { etsiPret = true; preparerEtsi("Max Verstappen", "Williams 2024"); } };
+
+// ---------- 3. La méthode ----------
+const M = DATA.methode;
+$("#m-param").textContent = fr(M.parametres); $("#m-pil").textContent = fr(M.pilotes); $("#m-voi").textContent = fr(M.voitures);
+// Ce qui est retiré entre deux étapes de l'entonnoir, et pourquoi
+const COUPES = ["Non-partants (non qualifiés, forfaits) et 500 miles d'Indianapolis, couru avec d'autres règles",
+  `${fr(M.mecanique)} pannes mécaniques et ${fr(M.autre)} abandons divers : ils ne disent rien du niveau du pilote`,
+  "Pilotes ou voitures trop peu observés pour estimer un effet fiable, ou non reliés au reste par un coéquipier"];
+const COULEURS_ENTONNOIR = ["var(--border-strong)", "var(--cyan)", "var(--pilote)", "var(--voiture)"];
+$("#funnel").innerHTML = M.entonnoir.map((e, i) => `
+  <div class="funnel__row anim" style="--delay:${120 + i * 140}ms">
+    <div class="funnel__fill" style="--c:${COULEURS_ENTONNOIR[i]};--delay:${200 + i * 140}ms" data-w="${e.n / M.entonnoir[0].n * 100}"></div>
+    <span>${e.etape}</span><span class="funnel__n" data-n="${e.n}">0</span>
+  </div>${i < COUPES.length ? `<div class="funnel__cut anim" style="--delay:${180 + i * 140}ms">− ${fr(e.n - M.entonnoir[i + 1].n)} · ${COUPES[i]}</div>` : ""}`).join("");
+quandEntree.methode = () => {
+  $$(".funnel__fill").forEach(el => { el.style.width = "0"; });
+  requestAnimationFrame(() => requestAnimationFrame(() => $$(".funnel__fill").forEach(el => { el.style.width = el.dataset.w + "%"; })));
+  $$(".funnel__n").forEach((el, i) => compteur(el, 0, +el.dataset.n, { duree: 1000, delai: 200 + i * 140, courbe: ENTREE }));
+};
+
+// ---------- 6. Peut-on lui faire confiance ? ----------
+const V = DATA.validation;
+$("#v-ntest").textContent = fr(V.n_test);
+$("#v-p").textContent = "−" + Math.abs(V.p_exposant);
+$("#v-r2-texte").innerHTML = `Sur les courses d'estimation (${fr(V.r2_ajuste * 100)} % en R² ajusté). Sur des courses jamais vues : `
+  + `<strong>${fr(V.modeles.at(-1).r2 * 100)} %</strong>. Le reste, c'est le hasard de la course.`;
+$("#v-f-texte").innerHTML = `F(${V.ddl1}, ${fr(V.ddl2)}) = ${fr(V.F, 2)}. Ajouter le pilote fait passer le R² de ${fr(V.r2_voiture_seule * 100, 1)} à `
+  + `${fr(V.r2 * 100, 1)} % : on <strong>rejette</strong> l'hypothèse « seule la voiture compte ».`;
+$("#v-rho-texte").innerHTML = `Le modèle ignore les titres, pourtant les champions gagnent <strong>${signe(V.places_champions)} places</strong> `
+  + `en moyenne, contre ${signe(V.places_autres)} pour les autres.`;
+const COULEURS_MODELES = ["var(--border-strong)", "var(--voiture)", "var(--pilote)"];
+const pireErreur = Math.max(...V.modeles.map(m => m.erreur_places));
+$("#versus").innerHTML = V.modeles.map((m, i) => `
+  <div class="anim" style="--delay:${200 + i * 120}ms">
+    <div class="versus__head"><strong>${m.nom}</strong><span class="versus__val"><span data-err="${m.erreur_places}">0</span> places</span></div>
+    <div class="versus__track"><div class="versus__fill" style="--c:${COULEURS_MODELES[i]};--delay:${300 + i * 120}ms" data-w="${m.erreur_places / pireErreur * 100}"
+      data-tip="${m.nom} : ${fr(m.erreur_places, 2)} places d'erreur, R² ${fr(m.r2 * 100)} %"></div></div>
+    <div class="helper" style="margin-top:6px">R² hors échantillon : ${fr(m.r2 * 100)} %</div>
+  </div>`).join("");
+const [aucun, voitureSeule, complet] = V.modeles;
+$("#versus-texte").innerHTML = `Le modèle divise l'erreur par rapport au hasard : de <strong>${fr(aucun.erreur_places, 1)}</strong> à `
+  + `<strong>${fr(complet.erreur_places, 1)} places</strong>. Lecture honnête : sur une course isolée, le pilote n'améliore presque pas la prédiction `
+  + `(${fr(voitureSeule.erreur_places, 2)} → ${fr(complet.erreur_places, 2)}). C'est déjà une réponse : l'essentiel de ce qui est prévisible vient de la voiture.`;
+quandEntree.confiance = () => {
+  $$(".versus__fill").forEach(el => { el.style.width = "0"; });
+  requestAnimationFrame(() => requestAnimationFrame(() => $$(".versus__fill").forEach(el => { el.style.width = el.dataset.w + "%"; })));
+  $$("[data-err]").forEach((el, i) => compteur(el, 0, +el.dataset.err, { duree: 1000, delai: 300 + i * 120, format: x => fr(x, 2) }));
+  compteur($("#v-r2"), 0, V.r2 * 100, { duree: 1000, delai: 200 });
+  compteur($("#v-sigma"), 0, V.sigma_places, { duree: 1000, delai: 260, format: x => fr(x, 1) });
+  compteur($("#v-rho"), 0, V.rho_titres, { duree: 1000, delai: 320, format: x => fr(x, 2) });
+};
+
+// ---------- 8. Verdict ----------
+quandEntree.verdict = () => {
+  const dec = DATA.decomposition, tout = dec.at(-1), hybride = dec.find(d => d.epoque.includes("hybride")), debut = dec[0];
+  const v = tout.relative * 100;
+  const duel = $("#duel");
+  duel.style.setProperty("--v", "50%");
+  requestAnimationFrame(() => requestAnimationFrame(() => duel.style.setProperty("--v", v + "%")));
+  compteur($("#d-v"), 50, v, { duree: 1200, delai: 150 });
+  compteur($("#d-p"), 50, 100 - v, { duree: 1200, delai: 150 });
+  $("#d-texte").innerHTML = `La voiture pèse environ <strong>${fr(v / (100 - v))} fois plus</strong> que le pilote, et de plus en plus : `
+    + `${fr(debut.relative * 100)}&nbsp;% dans les années 1950-1960, ${fr(hybride.relative * 100)}&nbsp;% à l'ère hybride. Pour gagner, une écurie doit d'abord `
+    + `construire la meilleure voiture. Un pilote d'élite apporte 2 à 4 places : c'est décisif quand les voitures se tiennent, mais cela ne compense pas une voiture de milieu de grille.`;
+};
 
 // ---------- Démarrage ----------
 aller(clip((parseInt(location.hash.slice(1), 10) || 1) - 1, 0, etapes.length - 1));
