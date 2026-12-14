@@ -293,6 +293,24 @@ footer a { color: var(--link-primary); }
 .funnel__row > span { position: relative; }
 .funnel__n { font-size: 28px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .funnel__cut { font-size: 12px; line-height: 16px; color: var(--magenta); margin: 4px 0 12px 16px; letter-spacing: .32px; }
+/* Écran « La méthode » : deux colonnes aérées, puis une ligne de raisons sans cadre */
+.methode { display: grid; grid-template-columns: 1fr 1.1fr; gap: 72px; align-items: start; margin-top: 40px; }
+.methode .formula { margin: 16px 0 12px; }
+.decomp { margin-top: 40px; }
+.decomp__titre { margin: 0 0 20px; font-size: 14px; color: var(--text-secondary); }
+.decomp__titre strong { color: var(--text-primary); font-weight: 400; }
+.decomp__row { display: grid; grid-template-columns: 96px 1fr 120px; align-items: center; gap: 16px; height: 44px; }
+.decomp__nom { font-size: 14px; color: var(--text-secondary); }
+.decomp__piste { position: relative; height: 20px; background: var(--layer-01); overflow: hidden; }
+.decomp__barre { position: absolute; top: 0; bottom: 0; background: var(--c); width: 0;
+  transition: width var(--slow-02) var(--entrance-expressive), left var(--slow-02) var(--entrance-expressive); transition-delay: var(--d, 0ms); }
+.decomp__barre--hasard { background: repeating-linear-gradient(45deg, var(--border-strong) 0 3px, transparent 3px 7px); opacity: .9; }
+.decomp__val { font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.decomp__axe { display: flex; justify-content: space-between; margin: 4px 120px 0 112px; font-size: 12px; color: var(--text-helper); }
+.raisons { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--layer-accent-01); }
+.raisons__liste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; margin-top: 8px; }
+.raisons__k { font-size: 20px; line-height: 28px; font-weight: 400; }
+.raisons p { margin: 6px 0 0; color: var(--text-secondary); }
 .formula { font-size: clamp(28px, 3vw, 46px); line-height: 1.2; font-weight: 300; margin: 8px 0 24px; white-space: nowrap; }
 .formula span { padding-bottom: 4px; border-bottom: 3px solid var(--c); }
 .formula i { font-style: normal; color: var(--text-helper); margin: 0 .25em; }
@@ -350,7 +368,7 @@ code, .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
   transition: left var(--slow-02) var(--standard-expressive), width var(--slow-02) var(--standard-expressive); }
 
 @media (max-width: 900px) {
-  .cards, .kpis, .cols-2 { grid-template-columns: 1fr; } .formula { white-space: normal; }
+  .cards, .kpis, .cols-2, .methode, .raisons__liste { grid-template-columns: 1fr; } .formula { white-space: normal; }
   .stats { grid-template-columns: repeat(2, 1fr); } .split, .grid-3, .equation { grid-template-columns: 1fr; }
   .display { font-size: 42px; line-height: 50px; } .shell__code, .shell__count { display: none; }
 }
@@ -426,25 +444,28 @@ code, .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
   <!-- 03. La méthode : données, nettoyage, choix du modèle -->
   <section class="step" data-id="methode" data-titre="La méthode">
     <h2 class="heading-05 anim" style="--delay:40ms">Des données brutes à un modèle qui sépare le pilote de la voiture</h2>
-    <div class="split" style="grid-template-columns:1fr 1.1fr;margin-top:24px">
+    <div class="methode">
       <div>
-        <p class="eyebrow anim" style="--delay:80ms">Nettoyage : chaque ligne retirée l'est pour une raison</p>
+        <p class="eyebrow anim" style="--delay:80ms">1 · Nettoyage : chaque ligne retirée l'est pour une raison</p>
         <div id="funnel"></div>
       </div>
       <div>
-        <p class="eyebrow anim" style="--delay:120ms">Le modèle : régression linéaire à effets fixes</p>
+        <p class="eyebrow anim" style="--delay:120ms">2 · Le modèle : un score se décompose en trois parts</p>
         <div class="formula anim" style="--delay:160ms">score <i>=</i> <span style="--c:var(--pilote)">pilote</span> <i>+</i> <span style="--c:var(--voiture)">voiture</span> <i>+</i> <span style="--c:var(--border-strong)">hasard</span></div>
-        <p class="body-02 anim" style="--delay:200ms;color:var(--text-secondary);max-width:40rem">
-          Le <strong style="color:var(--text-primary);font-weight:400">score</strong> ramène la position finale entre 0 (dernier) et 1 (vainqueur), pour comparer des grilles de taille différente.
-          Une « voiture », c'est une écurie pendant une saison. On l'estime par moindres carrés, avec <span class="num" id="m-param">889</span> coefficients.</p>
-        <div class="cards anim" style="--delay:260ms">
-          <div class="card"><div class="card__k">01 · Séparable</div><h3>Les pilotes changent d'écurie</h3>
-            <p>Chaque voiture a deux pilotes, et les pilotes changent d'équipe : ce réseau de coéquipiers relie <span class="num" id="m-pil">190</span> pilotes et <span class="num" id="m-voi">700</span> voitures.</p></div>
-          <div class="card"><div class="card__k">02 · Interprétable</div><h3>Chaque coefficient se lit en places</h3>
-            <p>+0,10 de score, c'est environ 2 places gagnées par rapport à un pilote moyen dans la même voiture.</p></div>
-          <div class="card"><div class="card__k">03 · Testable</div><h3>On peut le mettre en défaut</h3>
-            <p>Test F contre le modèle « voiture seule », prédiction de courses jamais vues, robustesse aux seuils.</p></div>
+        <p class="helper anim" style="--delay:200ms">Score : 0 pour le dernier, 1 pour le vainqueur. Une voiture = une écurie sur une saison. <span class="num" id="m-param">889</span> coefficients estimés.</p>
+        <div class="decomp anim" style="--delay:240ms">
+          <p class="decomp__titre" id="decomp-titre"></p>
+          <div id="decomp-lignes"></div>
+          <div class="decomp__axe"><span>0 · dernier</span><span>1 · vainqueur</span></div>
         </div>
+      </div>
+    </div>
+    <div class="raisons anim" style="--delay:320ms">
+      <p class="eyebrow">3 · Pourquoi ce modèle</p>
+      <div class="raisons__liste">
+        <div><span class="raisons__k">Séparable</span><p>Les pilotes changent d'écurie : <span class="num" id="m-pil">190</span> pilotes et <span class="num" id="m-voi">700</span> voitures forment un seul réseau.</p></div>
+        <div><span class="raisons__k">Interprétable</span><p>+0,10 de score, c'est environ 2 places gagnées face à un pilote moyen dans la même voiture.</p></div>
+        <div><span class="raisons__k">Testable</span><p>Test F contre « voiture seule », courses jamais vues, robustesse aux seuils.</p></div>
       </div>
     </div>
   </section>
@@ -932,7 +953,24 @@ $("#funnel").innerHTML = M.entonnoir.map((e, i) => `
     <div class="funnel__fill" style="--c:${COULEURS_ENTONNOIR[i]};--delay:${200 + i * 140}ms" data-w="${e.n / M.entonnoir[0].n * 100}"></div>
     <span>${e.etape}</span><span class="funnel__n" data-n="${e.n}">0</span>
   </div>${i < COUPES.length ? `<div class="funnel__cut anim" style="--delay:${180 + i * 140}ms">− ${fr(e.n - M.entonnoir[i + 1].n)} · ${COUPES[i]}</div>` : ""}`).join("");
+// Exemple chiffré de la décomposition : un pilote dans une voiture, avec les effets réellement estimés
+{
+  const P = DATA.periodes.tout, pilote = "Lewis Hamilton", voiture = "Mercedes 2019";
+  const ev = P.voitures[voiture], ep = P.pilotes[pilote], sg = P.sigma_places / 19;
+  const lignes = [
+    ["Voiture", "var(--voiture)", 0, ev, `+${fr(ev, 2)}`, ""],
+    ["Pilote", "var(--pilote)", ev, ep, `${ep < 0 ? "−" : "+"}${fr(Math.abs(ep), 2)}`, ` ≈ ${signe(ep * 19)} places`],
+    ["Hasard", "", ev + ep - sg, 2 * sg, `±${fr(sg, 2)}`, ` ≈ ±${fr(P.sigma_places, 1)} places`]];
+  $("#decomp-titre").innerHTML = `Exemple estimé : <strong>${pilote}</strong> sur <strong>${voiture}</strong>, score attendu <strong>${fr(ev + ep, 2)}</strong>`;
+  $("#decomp-lignes").innerHTML = lignes.map(([nom, c, debut, larg, val, places], i) => `
+    <div class="decomp__row"><span class="decomp__nom">${nom}</span>
+      <div class="decomp__piste"><div class="decomp__barre ${nom === "Hasard" ? "decomp__barre--hasard" : ""}" style="--c:${c};--d:${i * 160}ms"
+        data-l="${debut * 100}" data-w="${Math.max(larg, 0) * 100}"></div></div>
+      <span class="decomp__val">${val}</span></div>`).join("");
+}
 quandEntree.methode = () => {
+  $$(".decomp__barre").forEach(el => { el.style.width = "0"; el.style.left = el.dataset.l + "%"; });
+  requestAnimationFrame(() => requestAnimationFrame(() => $$(".decomp__barre").forEach(el => { el.style.width = el.dataset.w + "%"; })));
   $$(".funnel__fill").forEach(el => { el.style.width = "0"; });
   requestAnimationFrame(() => requestAnimationFrame(() => $$(".funnel__fill").forEach(el => { el.style.width = el.dataset.w + "%"; })));
   $$(".funnel__n").forEach((el, i) => compteur(el, 0, +el.dataset.n, { duree: 1000, delai: 200 + i * 140, courbe: ENTREE }));
