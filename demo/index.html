@@ -1051,7 +1051,7 @@ const CALCULS = {
     ["Réseau connexe", "graphe pilotes ↔ voitures\nscipy.sparse.csgraph\n  .connected_components()",
       "On ne compare que des pilotes reliés par une chaîne de coéquipiers : on garde la plus grande composante du graphe."],
     ["Moindres carrés ordinaires", `β = (XᵀX)⁻¹ Xᵀ y\nX : ${fr(M.entonnoir.at(-1).n)} × ${fr(M.parametres)} (creuse)`,
-      "Une indicatrice par voiture et par pilote (un pilote de référence en moins, sinon colinéarité). Les effets pilotes sont ensuite centrés sur 0."],
+      "La valeur d'une voiture, c'est la moyenne de ses résultats une fois retiré le niveau de ses pilotes, et la valeur d'un pilote, c'est la moyenne de ses résultats une fois retiré le niveau de sa voiture."],
   ]},
   hasard: { code: "construire_demo.py · fiabilite()", items: [
     ["Tableau croisé", 'pd.crosstab(décennie, catégorie,\n            normalize="index") × 100',
