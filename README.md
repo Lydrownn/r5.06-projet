@@ -126,7 +126,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python telecharger_donnees.py   # seulement si data/f1/ est vide ou pour mettre à jour
-jupyter notebook analyse.ipynb   # analyse exploratoire, puis modele.ipynb
+jupyter notebook projet_f1.ipynb  # notebook unique : analyse exploratoire puis modèle
 python construire_demo.py        # régénère demo/index.html à partir du modèle
 ```
 
@@ -151,6 +151,7 @@ Le design reprend l'IBM Carbon Design System : thème sombre Gray 100, palette c
 
 ### Contenu du dépôt
 - `data/f1/` : CSV du jeu de données Kaggle (sauf `lap_times.csv`).
+- `projet_f1.ipynb` : **notebook unique à lire et à envoyer** (partie 1 : analyse, partie 2 : modèle). `analyse.ipynb` et `modele.ipynb` en sont les deux moitiés.
 - `analyse.ipynb` : analyse exploratoire (statuts d'arrivée, domination des écuries, coéquipiers, décomposition de la variance, duels en qualification, transferts, fiabilité).
 - `f1.py` : chargement des données et modèle à effets fixes (estimation, tests, décomposition, prédiction).
 - `modele.ipynb` : le modèle (estimation, test F, décomposition par époque, classement des pilotes, robustesse, bootstrap, validation hors échantillon, « Et si… ? »).

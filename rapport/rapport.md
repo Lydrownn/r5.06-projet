@@ -221,6 +221,7 @@ La régression linéaire à effets fixes s'est montrée adaptée. Elle est simpl
 | Fichier | Contenu |
 | --- | --- |
 | `telecharger_donnees.py` | Télécharge le jeu de données depuis Kaggle |
+| `projet_f1.ipynb` | Notebook unique regroupant `analyse.ipynb` (partie 1) et `modele.ipynb` (partie 2) |
 | `analyse.ipynb` | Analyse exploratoire (section 3) |
 | `f1.py` | Préparation des données et modèle à effets fixes |
 | `modele.ipynb` | Estimation, tests, décomposition, robustesse, validation (sections 4 et 5) |
@@ -229,7 +230,7 @@ La régression linéaire à effets fixes s'est montrée adaptée. Elle est simpl
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-jupyter notebook modele.ipynb
+jupyter notebook projet_f1.ipynb
 ```
 
 **Sources**

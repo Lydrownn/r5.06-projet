@@ -42,6 +42,8 @@ de 58 % à 83 %. Ne pas tout expliquer : « on va voir comment on obtient ce chi
   On retire surtout les **pannes mécaniques** : une panne ne dit rien du pilote. Enfin, on retire les pilotes et
   voitures trop peu observés. Il reste 15 196 résultats.
 - Formule : score = pilote + voiture + hasard. Le score ramène la position entre 0 et 1.
+- Schéma sous la formule, à lire de haut en bas : « Hamilton sur la Mercedes 2019. La voiture donne +0,83, le pilote
+  ajoute +0,11, soit environ 2 places. Le hasard d'une course, lui, vaut ±4 places : plus que l'apport du pilote. »
 - Pourquoi ce modèle : (1) il **sépare** les deux effets, grâce aux pilotes qui changent d'écurie et aux coéquipiers ;
   (2) il est **interprétable**, chaque coefficient se lit en places ; (3) il est **testable**.
 - ⚙ « Concrètement : une matrice de 15 196 lignes sur 889 colonnes, une indicatrice par voiture et par pilote,
